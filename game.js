@@ -354,17 +354,25 @@ function animateHit(playerIsAttacker) {
   setTimeout(() => { atk.classList.remove('attacking'); def.classList.remove('hit'); }, 600);
 }
 
+let activeDamageCount = 0;
 function showDamage(target, amount) {
   if (!amount || amount <= 0) return;
   const el = document.getElementById(target === 'player' ? 'playerFighter' : 'aiFighter');
   if (!el) return;
-  el.querySelectorAll('.damage-float').forEach(n => n.remove());
   const d = document.createElement('div');
-  d.className = `damage-float ${target === 'player' ? 'from-right' : 'from-left'}`;
-  d.style.setProperty('--dx', target === 'player' ? '0px' : '-100%');
+  d.className = 'damage-float';
+  const offsetX = (Math.random() - 0.5) * 24;
+  const offsetY = (activeDamageCount % 3) * 22;
+  d.style.left = `calc(50% + ${offsetX}px)`;
+  d.style.setProperty('--dx', '-50%');
+  d.style.top = `${28 - offsetY}px`;
   d.textContent = `-${amount}`;
   el.appendChild(d);
-  setTimeout(() => d.remove(), 2600);
+  activeDamageCount++;
+  setTimeout(() => {
+    d.remove();
+    activeDamageCount = Math.max(0, activeDamageCount - 1);
+  }, 1300);
 
   el.classList.add('damaged');
   clearTimeout(el._damageColorTimer);
@@ -1016,8 +1024,12 @@ function renderStrikes() {
 
 function renderLog() {
   const l = document.getElementById('log');
+  const compact = document.getElementById('logCompact');
   if (game.phaseLog.length === 0) {
     l.innerHTML = '<div style="color:#666;text-align:center;padding:16px;font-size:13px">Здесь будет история</div>';
+    if (compact) compact.textContent = 'Здесь будет история';
+    const logSummary0 = document.getElementById('logSummary');
+    if (logSummary0) logSummary0.textContent = '📋 Лог боя';
     return;
   }
   let html = '<table><thead><tr><th>#</th><th>Ты</th><th>AI</th><th>Атак.</th><th>Итог</th><th>Урон</th><th>Формула урона</th></tr></thead><tbody>';
@@ -1026,16 +1038,12 @@ function renderLog() {
     const aCell = e.aiAction.length === 2 ? e.aiAction.split('').join('+') : e.aiAction;
     const att = e.attacker === 'player' ? 'Ты' : 'AI';
     let rawParts = (e.aiReasoning || '').split(' | ');
-    let filteredParts = rawParts.filter(p => !p.includes('подозреваю') && !p.includes('игрок в серии и догоняет — жду комбо'));
+    let filteredParts = rawParts.filter(p => !p.includes('подозреваю') && !p.includes('игрок в серии и догоняет — жду комбо') && !p.includes('Прогноз'));
     const first = filteredParts[0] || 'нет явного паттерна';
     const rest = filteredParts.slice(1).join(' | ');
     let probsHtml = '';
-    if (e.aiProbs) {
-      const g = Math.round(e.aiProbs['Г'] * 100);
-      const k = Math.round(e.aiProbs['К'] * 100);
-      const n = Math.round(e.aiProbs['Н'] * 100);
-      const splitMark = e.aiSplit ? ' <span style="color:#9b59b6;font-weight:bold">СПЛИТ</span>' : '';
-      probsHtml = `<div style="color:#4fc3f7;font-size:10px;font-family:monospace;margin-top:4px">Прогноз: Г ${g}% · К ${k}% · Н ${n}%${splitMark}</div>`;
+    if (e.aiSplit) {
+      probsHtml = `<div style="color:#9b59b6;font-size:10px;font-weight:bold;margin-top:2px">СПЛИТ</div>`;
     }
     let dmgFormula = `<b>${e.damage}</b>`;
     if (e.combo) {
@@ -1062,6 +1070,25 @@ function renderLog() {
   html += '</tbody></table>';
   l.innerHTML = html;
   l.scrollTop = l.scrollHeight;
+
+  const compactEl = document.getElementById('logCompact');
+  if (compactEl) {
+    const e = game.phaseLog[game.phaseLog.length - 1];
+    const pCell = e.playerAction.length === 2 ? e.playerAction.split('').join('+') : e.playerAction;
+    const aCell = e.aiAction.length === 2 ? e.aiAction.split('').join('+') : e.aiAction;
+    const att = e.attacker === 'player' ? 'Ты' : 'AI';
+    const res = e.blocked ? 'БЛОК' : `-${e.damage}`;
+    const combo = e.combo ? ' комбо' : '';
+    compactEl.textContent = `#${e.slot} ${pCell} vs ${aCell} · ${att} · ${res}${combo}`;
+  }
+
+  const logSummary = document.getElementById('logSummary');
+  if (logSummary) {
+    const total = game.phaseLog.length;
+    if (total > 1) logSummary.textContent = `📋 Лог боя · ${total} событий (нажми, чтобы раскрыть)`;
+    else if (total === 1) logSummary.textContent = '📋 Лог боя · 1 событие';
+    else logSummary.textContent = '📋 Лог боя';
+  }
 }
 
 function renderControls() {

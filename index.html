@@ -51,7 +51,11 @@
     </div>
   </div>
   <div class="controls" id="controls"></div>
-  <div class="log" id="log"></div>
+  <details class="log-details" id="logDetails">
+    <summary class="log-summary" id="logSummary">📋 Лог боя (последнее событие)</summary>
+    <div class="log" id="log"></div>
+    <div class="log-compact" id="logCompact">Здесь будет история</div>
+  </details>
 
   <details class="combos">
     <summary style="cursor:pointer;color:#f0c040;font-size:13px;padding:6px">📋 Комбинации (шпаргалка)</summary>
@@ -110,6 +114,12 @@
   window.addEventListener('beforeunload', (e) => {
     if (tg) { e.preventDefault(); }
   });
+  // На десктопе лог открыт, на мобилке/Telegram свёрнут
+  const logDetails = document.getElementById('logDetails');
+  if (logDetails) {
+    if (window.innerWidth > 600 && !window.Telegram?.WebApp?.initData) logDetails.setAttribute('open', '');
+    else logDetails.removeAttribute('open');
+  }
 </script>
 <script src="ai.js"></script>
 <script src="game.js"></script>

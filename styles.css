@@ -96,12 +96,201 @@ button:disabled{opacity:.35;cursor:not-allowed}
 @keyframes unchainedStrike{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
 .strike.defense-action.unchained-hit{animation:unchainedStrikeDefense .5s cubic-bezier(.42,0,.58,1) both}
 @keyframes unchainedStrikeDefense{0%{transform:translateY(11px) scale(2);opacity:0}100%{transform:translateY(11px) scale(1);opacity:1}}
-.damage-float{position:absolute;top:34px;left:50%;font-size:1cm;font-weight:900;line-height:1;pointer-events:none;z-index:20;color:#ff6b6b;text-shadow:0 2px 6px rgba(0,0,0,.7);animation:damageFloat 2.5s cubic-bezier(.42,0,.58,1) forwards}
-.damage-float.from-left{left:-10px;--dx:-100%}
-.damage-float.from-right{left:calc(100% + 10px);--dx:0px}
-@keyframes damageFloat{0%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(0) scale(1)}8%{opacity:1;transform:translateX(var(--dx, -50%)) translateY(0) scale(1)}80%{opacity:1;transform:translateX(var(--dx, -50%)) translateY(-10px) scale(1)}100%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(-18px) scale(.95)}}
+.damage-float{position:absolute;top:28px;left:50%;font-size:32px;font-weight:900;line-height:1;pointer-events:none;z-index:20;color:#ff6b6b;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 12px rgba(231,76,60,.5);animation:damageFloat 1.2s ease-out forwards;white-space:nowrap}
+@keyframes damageFloat{0%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(0) scale(.7)}15%{opacity:1;transform:translateX(var(--dx, -50%)) translateY(0) scale(1.1)}100%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(-40px) scale(1)}}
 .combo-len{display:inline-block;background:#333;border-radius:3px;padding:0 5px;font-size:10px;font-weight:bold;margin-right:4px;vertical-align:middle}
 .btn-mode.power { background: #d35400; }
 .btn-mode.power:hover { background: #e67e22; }
 .btn-panic { background: #c0392b; animation: pulse 0.8s infinite alternate; }
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+/* ===== Мобильная адаптация (Telegram WebApp и телефоны) ===== */
+@media (max-width: 600px) {
+  body {
+    padding: 6px;
+  }
+  .container {
+    gap: 6px;
+  }
+  .header {
+    padding: 6px 10px;
+    font-size: 12px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .arena {
+    padding: 8px;
+    min-height: 140px;
+  }
+  .fighter svg {
+    width: 40px;
+    height: 80px;
+  }
+  .fighter .name {
+    font-size: 10px;
+  }
+  .hp-bar {
+    width: 100px;
+    height: 14px;
+  }
+  .hp-text {
+    font-size: 10px;
+  }
+  .controls {
+    padding: 10px;
+  }
+  .prompt {
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .btn-row {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  button {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .btn-attack, .btn-defend, .btn-split {
+    min-width: 0;
+    flex: 1;
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+  .btn-mode {
+    padding: 14px 20px;
+    font-size: 15px;
+    min-width: 0;
+    width: 100%;
+    margin: 4px 0;
+  }
+  .btn-next {
+    padding: 10px 24px;
+    font-size: 14px;
+  }
+  .log {
+    padding: 6px;
+    max-height: 260px;
+    font-size: 11px;
+    overflow-x: auto;
+  }
+  .log table {
+    font-size: 10px;
+    min-width: 100%;
+  }
+  .log th, .log td {
+    padding: 4px 3px;
+  }
+  .log .reason, .log .reason-2 {
+    font-size: 9px;
+  }
+  .log td:nth-child(4),
+  .log th:nth-child(4) {
+    /* колонка "Атак." — скрываем на мобильных, чтобы не налезало */
+    display: none;
+  }
+  .log td:last-child {
+    /* формула урона — переносим под низ */
+    font-size: 9px;
+  }
+
+  .combo-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .combo-item {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .footer {
+    padding: 8px;
+    gap: 6px;
+  }
+  .ai-stats {
+    font-size: 11px;
+  }
+  .actions {
+    flex-direction: column;
+  }
+  .actions button {
+    width: 100%;
+  }
+  .streak-indicator {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .phase-result h2 {
+    font-size: 15px;
+  }
+  .phase-result p {
+    font-size: 12px;
+  }
+  #powerBars {
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+  .split-select {
+    flex-direction: column;
+  }
+  .split-select button {
+    width: 100%;
+  }
+  .strikes {
+    max-width: 100%;
+    gap: 2px;
+    min-height: 32px;
+  }
+  .strike {
+    width: 15px;
+    height: 18px;
+    font-size: 9px;
+  }
+}
+
+/* Очень узкие экраны (iPhone SE, старые телефоны) */
+@media (max-width: 380px) {
+  .fighter svg {
+    width: 32px;
+    height: 64px;
+  }
+  .hp-bar {
+    width: 80px;
+    height: 12px;
+  }
+  .btn-attack, .btn-defend, .btn-split {
+    min-width: 0;
+    flex: 1;
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+  .log td, .log th {
+    padding: 3px 2px;
+    font-size: 9px;
+  }
+}
+
+/* Telegram safe area (вырез, жесты) */
+@supports (padding: env(safe-area-inset-bottom)) {
+  body {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+}
+
+
+
+
+/* ===== Сворачиваемый лог (везде, в т.ч. Telegram) ===== */
+.log-details { background:#16213e; border-radius:12px; overflow:hidden; }
+.log-summary {
+  cursor:pointer; color:#f0c040; font-size:13px; padding:10px 14px;
+  list-style:none; user-select:none;
+}
+.log-summary::-webkit-details-marker { display:none; }
+.log-summary::before { content:'▸'; display:inline-block; margin-right:6px; transition:transform .2s; }
+.log-details[open] .log-summary::before { transform:rotate(90deg); }
+.log-details .log { max-height:340px; border-radius:0; border-top:1px solid #2a3a5c; }
+.log-compact { display:none; padding:8px 10px; font-size:12px; line-height:1.3; color:#ddd; border-top:1px solid #2a3a5c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log-details:not([open]) .log { display:none; }
+.log-details:not([open]) .log-compact { display:block; }
+/* reason-2 не показываем (экономим место) */
+.log .reason-2 { display:none; }
