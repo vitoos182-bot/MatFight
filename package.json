@@ -1,0 +1,12 @@
+{
+  "name": "terverboks-pvp-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "grammy": "^1.36.0"
+  }
+}

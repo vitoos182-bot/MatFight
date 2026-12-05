@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🥊 Тервербокс</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span id="headerLeft">Раунд 1</span>
+    <span class="score" id="headerCenter">Матч: 0 — 0</span>
+    <span id="headerRight">Слот 1/7</span>
+  </div>
+  <div class="arena" id="arena">
+    <div class="turn-switch" id="turnSwitch" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="48" height="48">
+        <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <polyline points="20 4 20 9 15 9" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4 12a8 8 0 0 0 13.66 5.66" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <polyline points="4 20 4 15 9 15" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="fighter" id="playerFighter">
+      <div class="strikes" id="playerStrikes"></div>
+      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="75" x2="15" y2="110" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="75" x2="45" y2="110" stroke="#4fc3f7" stroke-width="3"/></svg>
+      <div class="name" id="nameP1">Ты</div>
+      <div class="hp-bar"><div class="hp-fill" id="playerHpFill" style="width:100%"></div><div class="hp-text" id="playerHpText">100 / 100</div></div>
+    </div>
+    <div class="fighter" id="aiFighter">
+      <div class="strikes" id="aiStrikes"></div>
+      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="75" x2="15" y2="110" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="75" x2="45" y2="110" stroke="#f39c12" stroke-width="3"/></svg>
+      <div class="name" id="nameP2">🤖 AI</div>
+      <div class="hp-bar"><div class="hp-fill" id="aiHpFill" style="width:100%"></div><div class="hp-text" id="aiHpText">100 / 100</div></div>
+    </div>
+  </div>
+  <div id="powerBars" style="display:none; gap:10px; padding:8px; background:#16213e; border-radius:8px;">
+    <div style="flex:1">
+      <div style="font-size:11px;color:#aaa;margin-bottom:2px">Твоя мощь: <span id="playerPowerText">0%</span></div>
+      <div style="height:12px;background:#333;border-radius:6px;overflow:hidden">
+        <div id="playerPowerFill" style="height:100%;width:0%;background:linear-gradient(90deg,#7fd4ff,#ff7a00);transition:width 1s cubic-bezier(.42,0,.58,1)"></div>
+      </div>
+    </div>
+    <div style="flex:1">
+      <div style="font-size:11px;color:#aaa;margin-bottom:2px;text-align:right">Мощь AI: <span id="aiPowerText">0%</span></div>
+      <div style="height:12px;background:#333;border-radius:6px;overflow:hidden">
+        <div id="aiPowerFill" style="height:100%;width:0%;background:linear-gradient(90deg,#7fd4ff,#ff7a00);transition:width 1s cubic-bezier(.42,0,.58,1)"></div>
+      </div>
+    </div>
+  </div>
+  <div class="controls" id="controls"></div>
+  <div class="log" id="log"></div>
+
+  <details class="combos">
+    <summary style="cursor:pointer;color:#f0c040;font-size:13px;padding:6px">📋 Комбинации (шпаргалка)</summary>
+    <div style="padding:8px 4px;font-size:12px;line-height:1.7">
+      <div style="color:#f39c12;font-weight:bold;margin-top:8px">🔥 ЭПИК</div>
+      <div><span class="combo-len" style="color:#f39c12">4</span>Четвёрка в зону +150% · <span style="color:#888">ГГГГ / КККК / НННН</span></div>
+      <div><span class="combo-len" style="color:#f39c12">4</span>Молот +60% · <span style="color:#888">ГГКК / ККНН / ННГГ / ГГНН / ККГГ / ННКК</span></div>
+      <div><span class="combo-len" style="color:#f39c12">4</span>Глубина +60% · <span style="color:#888">ГКНН / НКГГ</span></div>
+      <div style="color:#4fc3f7;font-weight:bold;margin-top:8px">⚔️ ОСНОВА</div>
+      <div><span class="combo-len" style="color:#4fc3f7">2</span>Двойка +25% · <span style="color:#888">ГГ / КК / НН</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">3</span>Тройка +100% · <span style="color:#888">ГГГ / ККК / ННН</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">3</span>Лесенка +50% · <span style="color:#888">ГКН / НКГ</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">4</span>Качели +75% · <span style="color:#888">ГНГН / НГНГ</span></div>
+      <div style="color:#95a5a6;font-weight:bold;margin-top:8px">💨 ДИСКОНТ</div>
+      <div><span class="combo-len" style="color:#95a5a6">3</span>Крюк +45% · <span style="color:#888">ГГК / ГГН / ККГ / ККН / ННГ / ННК</span></div>
+      <div><span class="combo-len" style="color:#95a5a6">3</span>Ступенька +30% · <span style="color:#888">ГНК / НГК</span></div>
+      <div><span class="combo-len" style="color:#95a5a6">4</span>Зигзаг +50% · <span style="color:#888">ГКГК / КГКГ / ГНГН / НГНГ / КНКН / НКНК</span></div>
+      <div><span class="combo-len" style="color:#95a5a6">4</span>Возврат +50% · <span style="color:#888">ГКНГ / НКГН</span></div>
+    </div>
+  </details>
+
+  <div class="footer">
+    <details class="combo-stats" id="comboStatsWrap">
+      <summary style="cursor:pointer;color:#f0c040;font-size:12px;font-weight:bold;padding:4px 0">📊 Комбо за всё время</summary>
+      <div id="comboStats" style="margin-top:6px"></div>
+    </details>
+    <div class="ai-stats" id="aiStats">Загрузка...</div>
+    <div class="actions">
+      <button class="btn-export" onclick="exportLogs()">📥 Скачать логи</button>
+      <button class="btn-sheet" onclick="openCheatsheet()" style="display:none">📋 Шпаргалка</button>
+      <button class="btn-reset" onclick="resetAIMemory()">🔄 Сброс памяти AI</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Telegram WebApp init
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor('#1a1a2e');
+    tg.setBackgroundColor('#1a1a2e');
+    // Кнопка "Назад" для закрытия
+    if (tg.BackButton) {
+      tg.BackButton.show();
+      tg.BackButton.onClick(() => tg.close());
+    }
+    // Показываем имя пользователя
+    const user = tg.initDataUnsafe?.user;
+    if (user && user.first_name) {
+      document.getElementById('nameP1').textContent = user.first_name;
+    }
+  }
+  // Блокируем случайное закрытие
+  window.addEventListener('beforeunload', (e) => {
+    if (tg) { e.preventDefault(); }
+  });
+</script>
+<script src="ai.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
