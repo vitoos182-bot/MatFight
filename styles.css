@@ -283,11 +283,8 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .log-details { background:#16213e; border-radius:12px; overflow:hidden; }
 .log-summary {
   cursor:pointer; color:#f0c040; font-size:13px; padding:10px 14px;
-  list-style:none; user-select:none;
+  user-select:none;
 }
-.log-summary::-webkit-details-marker { display:none; }
-.log-summary::before { content:'▸'; display:inline-block; margin-right:6px; font-size:18px; line-height:1; transition:transform .2s; vertical-align:middle; }
-.log-details[open] .log-summary::before { transform:rotate(90deg); }
 .log-details .log { max-height:340px; border-radius:0; border-top:1px solid #2a3a5c; }
 .log-compact { display:none; padding:8px 10px; font-size:12px; line-height:1.3; color:#ddd; border-top:1px solid #2a3a5c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .log-details:not([open]) .log { display:none; }
