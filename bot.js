@@ -3,6 +3,7 @@
 const { Bot, InlineKeyboard } = require('grammy');
 const crypto = require('crypto');
 const core = require('./core');
+const http = require('http');
 
 const TOKEN = process.env.BOT_TOKEN || '';
 const WEBAPP_URL = process.env.WEBAPP_URL || '';
@@ -415,6 +416,13 @@ async function main() {
   }
   await bot.start();
 }
+
+// Фейковый HTTP-сервер, чтобы Render видел порт
+const PORT = process.env.PORT || 3000;
+http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end('Bot is running');
+}).listen(PORT, () => console.log(`HTTP server on port ${PORT}`));
 
 main().catch((e) => {
   console.error('Fatal:', e);
