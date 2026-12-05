@@ -417,7 +417,7 @@ async function main() {
   await bot.start();
 }
 
-// Фейковый HTTP-сервер, чтобы Render видел порт
+// Фейковый HTTP-сервер, чтобы Render видел порт (запускается ДО bot.start)
 const PORT = process.env.PORT || 3000;
 http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
