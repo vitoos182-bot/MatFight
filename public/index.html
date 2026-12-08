@@ -51,6 +51,17 @@
     </div>
   </div>
   <div class="controls" id="controls"></div>
+  <div id="netPanel" style="display:none; margin:10px 0; padding:12px; background:#16213e; border-radius:8px; gap:8px; flex-direction:column;">
+    <div style="font-size:13px; color:#f0c040; font-weight:bold;">Сетевая игра</div>
+    <div id="netStatus" style="font-size:12px; color:#aaa;">Создай комнату или введи код.</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn-mode" style="flex:1; min-width:140px;" onclick="createNetRoom()">Создать комнату</button>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="netRoomCode" placeholder="Код комнаты" style="flex:1; min-width:120px; padding:10px; border-radius:6px; border:1px solid #444; background:#0f1629; color:#fff;">
+      <button class="btn-mode pvp" style="flex:1; min-width:120px;" onclick="joinNetRoom()">Войти</button>
+    </div>
+  </div>
   <details class="log-details" id="logDetails">
     <summary class="log-summary" id="logSummary">📋 Лог боя (последнее событие)</summary>
     <div class="log" id="log"></div>
@@ -122,6 +133,8 @@
   }
 </script>
 <script src="ai.js"></script>
+<script src="/shared/rules.js"></script>
+<script src="net.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

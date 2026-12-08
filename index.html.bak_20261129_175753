@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🥊 Тервербокс</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px}
+.container{width:100%;max-width:900px;display:flex;flex-direction:column;gap:10px}
+.header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#16213e;border-radius:8px;font-size:13px}
+.header .score{color:#f0c040;font-weight:bold}
+.arena{display:flex;justify-content:space-around;align-items:center;padding:16px;background:linear-gradient(180deg,#16213e,#0f1a33);border-radius:12px;min-height:190px}
+.fighter{display:flex;flex-direction:column;align-items:center;gap:6px;transition:transform .15s}
+.fighter.attacking{transform:translateX(8px)}
+.fighter.hit{animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fighter svg{width:55px;height:110px}
+.fighter .name{font-size:12px;color:#aaa}
+.strikes{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;max-width:150px;min-height:24px;align-content:flex-start}
+.strike{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;box-shadow:0 1px 3px #0008}
+.strike-g{background:#f39c12;color:#2b1a00}
+.strike-k{background:#27ae60;color:#062a12}
+.strike-n{background:#8e44ad;color:#fff}
+.strike.blocked{opacity:.45;text-decoration:line-through}
+.hp-bar{width:130px;height:16px;background:#333;border-radius:8px;overflow:hidden;position:relative}
+.hp-fill{height:100%;background:linear-gradient(90deg,#e74c3c,#f39c12);transition:width .4s}
+.hp-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;text-shadow:0 1px 2px #000}
+.controls{background:#16213e;border-radius:12px;padding:14px;text-align:center}
+.prompt{font-size:15px;margin-bottom:10px;color:#f0c040}
+.btn-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font-family:inherit;font-size:15px;font-weight:bold;padding:12px 18px;border:none;border-radius:8px;cursor:pointer;transition:transform .08s,background .15s;color:#fff}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.btn-attack{background:#c0392b;min-width:64px}
+.btn-attack:hover:not(:disabled){background:#e74c3c}
+.btn-defend{background:#2980b9;min-width:64px}
+.btn-defend:hover:not(:disabled){background:#3498db}
+.btn-split{background:#8e44ad;min-width:64px;font-size:13px}
+.btn-split:hover:not(:disabled){background:#9b59b6}
+.btn-next{background:#27ae60;padding:12px 36px;margin-top:8px}
+.btn-next:hover{background:#2ecc71}
+.cancel-split{background:#555;padding:10px 14px;font-size:13px}
+.split-select{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.log{background:#16213e;border-radius:12px;padding:10px;max-height:340px;overflow-y:auto;font-size:13px}
+.log table{width:100%;border-collapse:collapse}
+.log th{text-align:left;padding:6px 5px;color:#888;font-weight:normal;border-bottom:1px solid #333;font-size:11px}
+.log td{padding:6px 5px;border-bottom:1px solid #222;vertical-align:top}
+.log .block{color:#2ecc71;font-weight:bold}
+.log .hit{color:#e74c3c}
+.log .combo{color:#f0c040;font-weight:bold;font-size:11px}
+.log .reason{color:#888;font-size:10.5px;font-style:italic;display:block;margin-top:2px}
+.combos{background:#16213e;border-radius:12px;padding:10px 12px}
+.combos summary{cursor:pointer;color:#f0c040;font-size:13px;font-weight:bold}
+.combo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;margin-top:8px}
+.combo-item{background:#0f1a33;border:1px solid #24345c;border-radius:6px;padding:6px 8px;font-size:11px;line-height:1.4}
+.combo-item b{color:#f0c040;font-size:12px}
+.combo-item .seq{color:#4fc3f7;font-family:monospace;letter-spacing:1px;display:block}
+.combo-item .mult{color:#2ecc71;font-weight:bold}
+.combo-note{color:#888;font-size:10.5px;margin-top:6px}
+.phase-result{text-align:center;padding:12px}
+.phase-result h2{color:#f0c040;margin-bottom:6px;font-size:17px}
+.phase-result p{margin-bottom:6px;color:#ccc;font-size:14px}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:bold}
+.badge-attack{background:#c0392b}
+.badge-defend{background:#2980b9}
+.footer{background:#16213e;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ai-stats{font-size:12px;color:#aaa;line-height:1.5}
+.ai-stats b{color:#f0c040}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn-export{background:#16a085;padding:10px 20px;font-size:13px}
+.btn-export:hover{background:#1abc9c}
+.btn-reset{background:#7f8c8d;padding:10px 20px;font-size:13px}
+.btn-reset:hover{background:#95a5a6}
+.btn-sheet{background:#8e44ad;padding:10px 20px;font-size:13px}
+.btn-sheet:hover{background:#9b59b6}
+.status-ok{color:#2ecc71}
+.status-warn{color:#e67e22}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span>Раунд <b id="roundNum">1</b></span>
+    <span class="score">Матч: <b id="matchScore">0 — 0</b></span>
+    <span>Слот <b id="slotNum">1</b>/7</span>
+  </div>
+  <div class="arena">
+    <div class="fighter" id="playerFighter">
+      <div class="strikes" id="playerStrikes"></div>
+      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="75" x2="15" y2="110" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="75" x2="45" y2="110" stroke="#4fc3f7" stroke-width="3"/></svg>
+      <div class="name">Ты</div>
+      <div class="hp-bar"><div class="hp-fill" id="playerHpFill" style="width:100%"></div><div class="hp-text" id="playerHpText">100 / 100</div></div>
+    </div>
+    <div class="fighter" id="aiFighter">
+      <div class="strikes" id="aiStrikes"></div>
+      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="75" x2="15" y2="110" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="75" x2="45" y2="110" stroke="#f39c12" stroke-width="3"/></svg>
+      <div class="name">🤖 AI</div>
+      <div class="hp-bar"><div class="hp-fill" id="aiHpFill" style="width:100%"></div><div class="hp-text" id="aiHpText">100 / 100</div></div>
+    </div>
+  </div>
+  <div class="controls" id="controls"></div>
+  <div class="log" id="log"></div>
+  <details class="combos" open>
+    <summary>📋 Комбинации (шпаргалка)</summary>
+    <div class="combo-grid">
+      <div class="combo-item"><b>Лесенка</b> <span class="mult">+50%</span><span class="seq">Г→К→Н / Н→К→Г</span></div>
+      <div class="combo-item"><b>Качели</b> <span class="mult">+75%</span><span class="seq">Г→Н→Г→Н / Н→Г→Н→Г</span></div>
+      <div class="combo-item"><b>Молот</b> <span class="mult">+60%</span><span class="seq">ГГНН / ННГГ / ГГКК / ККГГ / ННКК / ККНН</span></div>
+      <div class="combo-item"><b>Четвёрка в зону</b> <span class="mult">+150%</span><span class="seq">ГГГГ / КККК / НННН</span></div>
+      <div class="combo-item"><b>Тройка в зону</b> <span class="mult">+100%</span><span class="seq">ГГГ / ККК / ННН</span></div>
+      <div class="combo-item"><b>Двойка в зону</b> <span class="mult">+25%</span><span class="seq">ГГ / КК / НН</span></div>
+    </div>
+    <div class="combo-note">Бонус = сумма номеров слотов серии × коэффициент. Блок сбрасывает серию. Четвёрка и молот/качели важнее тройки/двойки.</div>
+  </details>
+  <div class="footer">
+    <div class="ai-stats" id="aiStats">Загрузка...</div>
+    <div class="actions">
+      <button class="btn-export" onclick="exportLogs()">📥 Скачать логи (JSON)</button>
+      <button class="btn-sheet" onclick="window.open('/cheatsheet.html','_blank')">📋 Шпаргалка</button>
+      <button class="btn-reset" onclick="resetAIMemory()">🔄 Сбросить память AI</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ZONES = ['Г', 'К', 'Н'];
+const SPLITS = { 'ГК': ['Г','К'], 'ГН': ['Г','Н'], 'КН': ['К','Н'] };
+const MAX_HP = 100;
+const MAX_SLOTS = 7;
+const WINS_NEEDED = 2;
+const LS_AI = 'terverbox_ai_v1';
+const LS_LOGS = 'terverbox_logs';
+
+class AIBrain {
+  constructor() {
+    this.stats = this.empty();
+    this.useServer = false;
+    this.saveTimer = null;
+  }
+  empty() {
+    return {
+      playerAttackSeq: [], playerDefenseSeq: [],
+      playerAttackTransitions: {}, playerDefenseTransitions: {},
+      playerSplitSlots: [], roundsPlayed: 0, totalSlotsPlayed: 0,
+    };
+  }
+  async load() {
+    try {
+      const r = await fetch('/api/ai-memory');
+      if (!r.ok) throw new Error('no server');
+      const data = await r.json();
+      if (data && data.playerAttackSeq) this.stats = data;
+      this.useServer = true;
+      return 'server';
+    } catch(e) {
+      try {
+        const s = JSON.parse(localStorage.getItem(LS_AI) || 'null');
+        if (s && s.playerAttackSeq) this.stats = s;
+      } catch(_) {}
+      this.useServer = false;
+      return 'local';
+    }
+  }
+  save() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveNow(), 300);
+  }
+  async saveNow() {
+    if (this.useServer) {
+      try {
+        await fetch('/api/ai-memory', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(this.stats)
+        });
+        return;
+      } catch(e) {}
+    }
+    try { localStorage.setItem(LS_AI, JSON.stringify(this.stats)); } catch(e) {}
+  }
+  async reset() {
+    this.stats = this.empty();
+    if (this.useServer) {
+      try { await fetch('/api/ai-memory', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(this.stats)
+      }); } catch(e) {}
+    }
+    try { localStorage.setItem(LS_AI, JSON.stringify(this.stats)); } catch(e) {}
+  }
+  recordPlayerAttack(z) {
+    const seq = this.stats.playerAttackSeq;
+    if (seq.length > 0) {
+      const p = seq[seq.length-1];
+      const t = this.stats.playerAttackTransitions;
+      t[p] = t[p] || {}; t[p][z] = (t[p][z] || 0) + 1;
+    }
+    seq.push(z);
+    this.stats.totalSlotsPlayed++;
+    this.save();
+  }
+  recordPlayerDefense(zOrSplit) {
+    const seq = this.stats.playerDefenseSeq;
+    if (seq.length > 0) {
+      const p = seq[seq.length-1];
+      const t = this.stats.playerDefenseTransitions;
+      t[p] = t[p] || {}; t[p][zOrSplit] = (t[p][zOrSplit] || 0) + 1;
+    }
+    seq.push(zOrSplit);
+    if (zOrSplit.length > 1) this.stats.playerSplitSlots.push(seq.length);
+    this.stats.totalSlotsPlayed++;
+    this.save();
+  }
+  recordRoundComplete() { this.stats.roundsPlayed++; this.save(); }
+  predictPlayerAttack() {
+    const seq = this.stats.playerAttackSeq;
+    if (seq.length < 2) return { ranked: ZONES.slice(), probs: [.33,.33,.33], reason: 'мало данных' };
+    const last = seq[seq.length-1];
+    const scores = { 'Г': .33, 'К': .33, 'Н': .33 };
+    const reasons = [];
+    const tr = this.stats.playerAttackTransitions[last];
+    if (tr) {
+      const tot = Object.values(tr).reduce((a,b)=>a+b,0);
+      if (tot >= 2) for (const z of ZONES) {
+        const p = (tr[z]||0)/tot;
+        if (p > .4) { scores[z] = Math.max(scores[z], p); reasons.push(`после ${last} часто ${z} (${tr[z]}/${tot})`); }
+      }
+    }
+    if (seq.length >= 2) {
+      const a = seq[seq.length-2], b = seq[seq.length-1];
+      if (a==='Г'&&b==='К') { scores['Н'] += .35; reasons.push('подозрение лесенка Г→К→?'); }
+      if (a==='Н'&&b==='К') { scores['Г'] += .35; reasons.push('подозрение лесенка Н→К→?'); }
+    }
+    const same = seq.slice(1).filter((z,i)=>z===seq[i]).length;
+    if (same/Math.max(1,seq.length-1) > .35) { scores[last] += .15; reasons.push(`склонность к повторам ${last}`); }
+    const t = scores['Г']+scores['К']+scores['Н'];
+    for (const z of ZONES) scores[z] /= t;
+    const ranked = ZONES.slice().sort((a,b)=>scores[b]-scores[a]);
+    return { ranked, probs: ranked.map(z=>scores[z]), reason: reasons.length?reasons.join(' | '):'нет явного паттерна' };
+  }
+  predictPlayerDefense() {
+    const seq = this.stats.playerDefenseSeq;
+    if (seq.length < 2) return { ranked: ZONES.slice(), probs: [.33,.33,.33], reason: 'мало данных' };
+    const last = seq[seq.length-1];
+    const lastZone = last.length > 1 ? null : last;
+    const scores = { 'Г': .33, 'К': .33, 'Н': .33 };
+    const reasons = [];
+    if (lastZone) {
+      const tr = this.stats.playerDefenseTransitions[lastZone];
+      if (tr) {
+        const tot = Object.values(tr).reduce((a,b)=>a+b,0);
+        if (tot >= 2) for (const z of ZONES) {
+          const p = (tr[z]||0)/tot;
+          if (p > .35) { scores[z] = Math.max(scores[z], p); reasons.push(`после защиты ${lastZone} часто ${z}`); }
+        }
+      }
+    }
+    const emp = this.recentDefenseCounts(10);
+    for (const z of ZONES) scores[z] = scores[z] * 0.5 + emp[z] * 0.5;
+    const t = scores['Г']+scores['К']+scores['Н'];
+    for (const z of ZONES) scores[z] /= t;
+    const ranked = ZONES.slice().sort((a,b)=>scores[b]-scores[a]);
+    return { ranked, probs: ranked.map(z=>scores[z]), reason: reasons.length?reasons.join(' | '):'нет явного паттерна' };
+  }
+
+  recentDefenseCounts(n) {
+    const recent = this.stats.playerDefenseSeq.slice(-n);
+    const counts = { 'Г': 0.001, 'К': 0.001, 'Н': 0.001 };
+    for (const d of recent) {
+      if (d.length === 1) counts[d]++;
+      else for (const z of d.split('')) counts[z] += 0.5;
+    }
+    const t = counts['Г'] + counts['К'] + counts['Н'];
+    for (const z of ZONES) counts[z] /= t;
+    return counts;
+  }
+
+  detectComboIntent(playerZones) {
+    const n = playerZones.length;
+    if (n === 0) return { nextZones: [], strong: false };
+    const last = playerZones[n-1];
+    const prev = n >= 2 ? playerZones[n-2] : null;
+    const prev2 = n >= 3 ? playerZones[n-3] : null;
+    const possible = [];
+    if (prev === 'Г' && last === 'К') possible.push('Н');
+    if (prev === 'Н' && last === 'К') possible.push('Г');
+    if (prev2 === 'Г' && prev === 'Н' && last === 'Г') possible.push('Н');
+    if (prev2 === 'Н' && prev === 'Г' && last === 'Н') possible.push('Г');
+    if (prev === last) {
+      possible.push(last);
+      for (const z of ZONES) if (z !== last) possible.push(z);
+    }
+    const strong = (prev === 'К' && (last === 'Г' || last === 'Н'));
+    return { nextZones: [...new Set(possible)], strong };
+  }
+
+  planCombo(myStreak, pred, gameState) {
+    const myZones = (myStreak && myStreak.zones) || [];
+    const n = myZones.length;
+    if (n === 0) {
+      const cand = ZONES.slice().sort((a,b) => {
+        const ra = pred.ranked.indexOf(a), rb = pred.ranked.indexOf(b);
+        return rb - ra;
+      });
+      const starters = cand.filter(z => z !== 'К');
+      const pick = starters[0] || cand[0];
+      return { zone: pick, bonus: 0.20, reason: `старт комбо ${pick}` };
+    }
+    const last = myZones[n-1];
+    const prev = n >= 2 ? myZones[n-2] : null;
+    const prev2 = n >= 3 ? myZones[n-3] : null;
+    if (prev === 'Г' && last === 'К') return { zone: 'Н', bonus: 0.75, reason: 'завершаю лесенку Г→К→Н' };
+    if (prev === 'Н' && last === 'К') return { zone: 'Г', bonus: 0.75, reason: 'завершаю лесенку Н→К→Г' };
+    if (prev2 && prev === last && prev2 !== last) return { zone: last, bonus: 0.55, reason: `продолжаю тройку ${last}` };
+    if (prev === last && prev2 !== last) return { zone: last, bonus: 0.50, reason: `продолжаю тройку ${last}` };
+    if (prev2 === 'Г' && prev === 'Н' && last === 'Г') return { zone: 'Н', bonus: 0.60, reason: 'продолжаю качели Г→Н→Г→Н' };
+    if (prev2 === 'Н' && prev === 'Г' && last === 'Н') return { zone: 'Г', bonus: 0.60, reason: 'продолжаю качели Н→Г→Н→Г' };
+    if (n === 1) {
+      if (last === 'Г' || last === 'Н') return { zone: 'К', bonus: 0.30, reason: `К для лесенки ${last}→К→?` };
+      if (last === 'К') return { zone: 'Г', bonus: 0.28, reason: 'К→Г для лесенки' };
+    }
+    return { zone: null, bonus: 0, reason: '' };
+  }
+  chooseDefense(slot, canSplit, playerStreak, gameState) {
+    const pred = this.predictPlayerAttack();
+    const playerZones = (playerStreak && playerStreak.zones) || [];
+    const comboIntent = this.detectComboIntent(playerZones);
+    const scores = { 'Г': 0.01, 'К': 0.01, 'Н': 0.01 };
+    for (let i = 0; i < pred.ranked.length; i++) scores[pred.ranked[i]] = pred.probs[i];
+    const reasons = [pred.reason];
+    if (comboIntent.nextZones.length > 0 && comboIntent.nextZones.length < 3) {
+      for (const z of comboIntent.nextZones) scores[z] += 0.30;
+      reasons.push(`подозреваю комбо → ${comboIntent.nextZones.join('/')}`);
+    }
+    const hpDiff = (gameState ? gameState.aiHP - gameState.playerHP : 0);
+    if (playerZones.length >= 2 && hpDiff < 0) reasons.push('игрок в серии и догоняет — жду комбо');
+    const t = scores['Г'] + scores['К'] + scores['Н'];
+    for (const z of ZONES) scores[z] /= t;
+    const ranked = ZONES.slice().sort((a,b) => scores[b] - scores[a]);
+    if (canSplit && slot >= 2) {
+      const top2 = scores[ranked[0]] + scores[ranked[1]];
+      const streakLen = playerZones.length;
+      const shouldSplit = (top2 > 0.62) || (streakLen >= 2 && top2 > 0.50);
+      if (shouldSplit) {
+        const splitKey = ['ГК','ГН','КН'].find(k => k.includes(ranked[0]) && k.includes(ranked[1]));
+        if (splitKey) return { move: splitKey, isSplit: true, reasoning: `СПЛИТ ${ranked[0]}+${ranked[1]} (${Math.round(top2*100)}%): ${reasons.join(' | ')}` };
+      }
+    }
+    return { move: ranked[0], isSplit: false, reasoning: `защита ${ranked[0]} (${Math.round(scores[ranked[0]]*100)}%): ${reasons.join(' | ')}` };
+  }
+  chooseAttack(slot, phaseSeq, myStreak, gameState) {
+    const pred = this.predictPlayerDefense();
+    const emp = this.recentDefenseCounts(10);
+    const scores = { 'Г': 0.3, 'К': 0.3, 'Н': 0.3 };
+    const reasons = [];
+    const plan = this.planCombo(myStreak, pred, gameState);
+    if (plan.zone) { scores[plan.zone] += plan.bonus; reasons.push(plan.reason); }
+    for (const z of ZONES) {
+      if (emp[z] > 0.45) { scores[z] -= 0.25; reasons.push(`${z} часто защищается (${Math.round(emp[z]*100)}%)`); }
+      if (emp[z] < 0.20) { scores[z] += 0.10; reasons.push(`${z} редко защищается`); }
+    }
+    const recentOwn = (phaseSeq || []).slice(-2);
+    for (const z of ZONES) {
+      const cnt = recentOwn.filter(x => x === z).length;
+      if (cnt > 0) scores[z] -= 0.28 * cnt;
+    }
+    if (gameState) {
+      const diff = gameState.playerHP - gameState.aiHP;
+      if (diff > 25) { for (const z of ZONES) scores[z] += 0.05; reasons.push('веду — безопасная игра'); }
+      else if (diff < -25 && plan.zone) { scores[plan.zone] += 0.15; reasons.push('отыгрываюсь — усиливаю комбо'); }
+    }
+    for (const z of ZONES) scores[z] += Math.random() * 0.25;
+    const ranked = ZONES.slice().sort((a,b) => scores[b] - scores[a]);
+    return { move: ranked[0], reasoning: `атакую ${ranked[0]}: ${reasons.join(' | ')}` };
+  }
+}
+
+let sessionLogs = [];
+let useServerLogs = false;
+
+async function loadLogs() {
+  try {
+    const r = await fetch('/api/logs');
+    if (!r.ok) throw new Error();
+    const data = await r.json();
+    if (Array.isArray(data)) { sessionLogs = data; useServerLogs = true; return; }
+  } catch(e) {}
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_LOGS) || 'null');
+    if (Array.isArray(s)) sessionLogs = s;
+  } catch(_) {}
+  useServerLogs = false;
+}
+
+async function saveLogs() {
+  if (useServerLogs) {
+    try {
+      await fetch('/api/logs', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(sessionLogs)
+      });
+      return;
+    } catch(e) {}
+  }
+  try { localStorage.setItem(LS_LOGS, JSON.stringify(sessionLogs)); } catch(e) {}
+}
+
+let brain = null;
+let game = null;
+
+function newStreak() { return { zones: [], length: 0 }; }
+
+function newMatch() {
+  const matchLog = {
+    startedAt: new Date().toISOString(),
+    rounds: [], result: null,
+    matchScore: { player: 0, ai: 0 },
+  };
+  sessionLogs.push(matchLog);
+  game = {
+    matchLog,
+    matchScore: { player: 0, ai: 0 },
+    currentRound: null, currentPhase: null,
+    slot: 1, phase: 1, round: 1,
+    playerHP: MAX_HP, aiHP: MAX_HP,
+    playerSplitUsed: false, aiSplitUsed: false,
+    playerStreak: newStreak(), aiStreak: newStreak(),
+    aiAttackCurrentPhase: [],
+    awaitingNextPhase: false, awaitingNextRound: false, awaitingSplitSelect: false,
+    aiMoves: [], phaseLog: [],
+  };
+  startRound(1);
+}
+
+function startRound(n) {
+  game.round = n;
+  game.playerHP = MAX_HP;
+  game.aiHP = MAX_HP;
+  game.currentRound = { number: n, startedAt: new Date().toISOString(), phases: [], result: null, playerHP: MAX_HP, aiHP: MAX_HP };
+  game.matchLog.rounds.push(game.currentRound);
+  startPhase(1);
+}
+
+function startPhase(p) {
+  game.phase = p;
+  game.slot = 1;
+  game.playerStreak = newStreak();
+  game.aiStreak = newStreak();
+  game.playerSplitUsed = false;
+  game.aiSplitUsed = false;
+  game.aiAttackCurrentPhase = [];
+  game.awaitingNextPhase = false;
+  game.awaitingNextRound = false;
+  game.awaitingSplitSelect = false;
+  game.phaseLog = [];
+  game.currentPhase = {
+    number: p,
+    playerRole: p === 1 ? 'attacker' : 'defender',
+    slots: [], playerDamageDealt: 0, aiDamageDealt: 0,
+    playerHPStart: game.playerHP, aiHPStart: game.aiHP,
+  };
+  game.currentRound.phases.push(game.currentPhase);
+  render();
+}
+
+function isLestenka(z) { return (z[0]==='Г'&&z[1]==='К'&&z[2]==='Н') || (z[0]==='Н'&&z[1]==='К'&&z[2]==='Г'); }
+function isKacheli(z) { return (z[0]==='Г'&&z[1]==='Н'&&z[2]==='Г'&&z[3]==='Н') || (z[0]==='Н'&&z[1]==='Г'&&z[2]==='Н'&&z[3]==='Г'); }
+function isMolot(z) { return z[0]===z[1] && z[2]===z[3] && z[0]!==z[2]; }
+
+function checkCombo(zones) {
+  const n = zones.length;
+  if (n >= 4) {
+    const z = zones.slice(-4);
+    if (isMolot(z)) return { length: 4, mult: .60, name: 'Молот' };
+    if (isKacheli(z)) return { length: 4, mult: .75, name: 'Качели' };
+    if (z.every(x => x === z[0])) return { length: 4, mult: 1.50, name: 'Четвёрка в зону' };
+  }
+  if (n >= 3) {
+    const z = zones.slice(-3);
+    if (isLestenka(z)) return { length: 3, mult: .50, name: 'Лесенка' };
+    if (z.every(x => x === z[0])) return { length: 3, mult: 1.00, name: 'Тройка в зону' };
+  }
+  if (n >= 2) {
+    const z = zones.slice(-2);
+    if (z[0] === z[1]) return { length: 2, mult: .25, name: 'Двойка в зону' };
+  }
+  return null;
+}
+
+function resolveSlot(attack, defense, playerIsAttacker, aiReasoning) {
+  const covered = defense.length === 2 ? SPLITS[defense] : [defense];
+  const blocked = covered.includes(attack);
+  const streak = playerIsAttacker ? game.playerStreak : game.aiStreak;
+  let damage = 0, comboName = '', baseThisSlot = 0;
+
+  if (blocked) {
+    streak.zones = []; streak.length = 0;
+  } else {
+    streak.length += 1;
+    baseThisSlot = streak.length;
+    damage = baseThisSlot;
+    streak.zones.push(attack);
+    const combo = checkCombo(streak.zones);
+    if (combo) {
+      let sum = 0;
+      for (let i = streak.length - combo.length + 1; i <= streak.length; i++) sum += i;
+      const bonus = Math.round(sum * combo.mult);
+      damage += bonus;
+      comboName = `${combo.name} +${Math.round(combo.mult*100)}% (+${bonus})`;
+    }
+  }
+
+  if (playerIsAttacker) {
+    game.aiHP = Math.max(0, game.aiHP - damage);
+    game.currentPhase.playerDamageDealt += damage;
+  } else {
+    game.playerHP = Math.max(0, game.playerHP - damage);
+    game.currentPhase.aiDamageDealt += damage;
+  }
+
+  const entry = {
+    slot: game.slot,
+    playerAction: playerIsAttacker ? attack : defense,
+    aiAction: playerIsAttacker ? defense : attack,
+    aiReasoning, blocked, damage, baseDamage: baseThisSlot, combo: comboName,
+    playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
+    playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+  };
+  game.phaseLog.push(entry);
+  game.currentPhase.slots.push(entry);
+  animateHit(playerIsAttacker);
+}
+
+function animateHit(playerIsAttacker) {
+  const atk = document.getElementById(playerIsAttacker ? 'playerFighter' : 'aiFighter');
+  const def = document.getElementById(playerIsAttacker ? 'aiFighter' : 'playerFighter');
+  atk.classList.add('attacking');
+  setTimeout(() => def.classList.add('hit'), 150);
+  setTimeout(() => { atk.classList.remove('attacking'); def.classList.remove('hit'); }, 600);
+}
+
+function doAttack(zone) {
+  const aiChoice = brain.chooseDefense(game.slot, !game.aiSplitUsed, game.playerStreak, { playerHP: game.playerHP, aiHP: game.aiHP });
+  if (aiChoice.isSplit) game.aiSplitUsed = true;
+  resolveSlot(zone, aiChoice.move, true, aiChoice.reasoning);
+  brain.recordPlayerAttack(zone);
+  game.slot++;
+  if (game.aiHP <= 0) { render(); setTimeout(() => koWin('player'), 700); return; }
+  if (game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
+  render();
+}
+
+function doDefend(zone) {
+  const aiChoice = brain.chooseAttack(game.slot, game.aiAttackCurrentPhase, game.aiStreak, { playerHP: game.playerHP, aiHP: game.aiHP });
+  game.aiAttackCurrentPhase.push(aiChoice.move);
+  resolveSlot(aiChoice.move, zone, false, aiChoice.reasoning);
+  brain.recordPlayerDefense(zone);
+  game.slot++;
+  if (game.playerHP <= 0) { render(); setTimeout(() => koWin('ai'), 700); return; }
+  if (game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
+  render();
+}
+
+function doSplit(key) {
+  game.awaitingSplitSelect = false;
+  game.playerSplitUsed = true;
+  const aiChoice = brain.chooseAttack(game.slot, game.aiAttackCurrentPhase, game.aiStreak, { playerHP: game.playerHP, aiHP: game.aiHP });
+  game.aiAttackCurrentPhase.push(aiChoice.move);
+  resolveSlot(aiChoice.move, key, false, aiChoice.reasoning);
+  brain.recordPlayerDefense(key);
+  game.slot++;
+  if (game.playerHP <= 0) { render(); setTimeout(() => koWin('ai'), 700); return; }
+  if (game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
+  render();
+}
+
+function startSplit() { game.awaitingSplitSelect = true; renderControls(); }
+function cancelSplit() { game.awaitingSplitSelect = false; renderControls(); }
+
+function endPhase() { game.awaitingNextPhase = true; render(); }
+function nextPhase() {
+  game.awaitingNextPhase = false;
+  if (game.phase === 1) startPhase(2);
+  else endRound();
+}
+
+async function endRound() {
+  game.awaitingNextRound = true;
+  const r = game.currentRound;
+  r.playerHP = game.playerHP; r.aiHP = game.aiHP;
+  let result;
+  if (game.playerHP > game.aiHP) { game.matchScore.player++; r.result = 'player'; result = 'Ты победил раунд!'; }
+  else if (game.aiHP > game.playerHP) { game.matchScore.ai++; r.result = 'ai'; result = 'AI победил раунд.'; }
+  else { r.result = 'draw'; result = 'Ничья в раунде.'; }
+  brain.recordRoundComplete();
+  const matchOver = game.matchScore.player >= WINS_NEEDED || game.matchScore.ai >= WINS_NEEDED;
+  if (matchOver) {
+    game.matchLog.matchScore = { ...game.matchScore };
+    game.matchLog.result = game.matchScore.player >= WINS_NEEDED ? 'player' : 'ai';
+    game.matchLog.finishedAt = new Date().toISOString();
+    await saveLogs();
+    await brain.saveNow();
+  }
+  const c = document.getElementById('controls');
+  c.innerHTML = `
+    <div class="phase-result">
+      <h2>Раунд ${game.round} завершён</h2>
+      <p>${result}</p>
+      <p>Твой HP: ${game.playerHP} · HP AI: ${game.aiHP}</p>
+      <p>Счёт матча: Ты ${game.matchScore.player} — ${game.matchScore.ai} AI</p>
+      ${matchOver
+        ? `<h2 style="margin-top:8px">${game.matchScore.player >= WINS_NEEDED ? '🏆 Ты победил в матче!' : '💀 AI победил в матче.'}</h2>
+           <button class="btn-next" onclick="newMatch()">Новый матч</button>`
+        : `<button class="btn-next" onclick="nextRound()">Следующий раунд</button>`}
+    </div>`;
+  updateHP();
+  document.getElementById('matchScore').textContent = `${game.matchScore.player} — ${game.matchScore.ai}`;
+  renderAIStats();
+}
+
+async function koWin(who) {
+  game.awaitingNextRound = true;
+  const r = game.currentRound;
+  r.playerHP = game.playerHP; r.aiHP = game.aiHP;
+  if (who === 'player') { game.matchScore.player++; r.result = 'player'; }
+  else { game.matchScore.ai++; r.result = 'ai'; }
+  brain.recordRoundComplete();
+  const matchOver = game.matchScore.player >= WINS_NEEDED || game.matchScore.ai >= WINS_NEEDED;
+  if (matchOver) {
+    game.matchLog.matchScore = { ...game.matchScore };
+    game.matchLog.result = game.matchScore.player >= WINS_NEEDED ? 'player' : 'ai';
+    game.matchLog.finishedAt = new Date().toISOString();
+    await saveLogs();
+    await brain.saveNow();
+  }
+  const c = document.getElementById('controls');
+  c.innerHTML = `
+    <div class="phase-result">
+      <h2>💥 НОКАУТ!</h2>
+      <p>${who === 'player' ? 'Ты победил раунд нокаутом!' : 'AI победил раунд нокаутом.'}</p>
+      <p>Счёт матча: Ты ${game.matchScore.player} — ${game.matchScore.ai} AI</p>
+      ${matchOver
+        ? `<h2 style="margin-top:8px">${game.matchScore.player >= WINS_NEEDED ? '🏆 Ты победил в матче!' : '💀 AI победил в матче.'}</h2>
+           <button class="btn-next" onclick="newMatch()">Новый матч</button>`
+        : `<button class="btn-next" onclick="nextRound()">Следующий раунд</button>`}
+    </div>`;
+  updateHP();
+  document.getElementById('matchScore').textContent = `${game.matchScore.player} — ${game.matchScore.ai}`;
+  renderAIStats();
+}
+
+function nextRound() { game.awaitingNextRound = false; startRound(game.round + 1); }
+
+function render() {
+  document.getElementById('roundNum').textContent = game.round;
+  document.getElementById('matchScore').textContent = `${game.matchScore.player} — ${game.matchScore.ai}`;
+  document.getElementById('slotNum').textContent = Math.min(game.slot, MAX_SLOTS);
+  updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes();
+}
+
+function renderStrikes() {
+  const map = { 'Г': ['g', 'Голова'], 'К': ['k', 'Корпус'], 'Н': ['n', 'Ноги'] };
+  const player = document.getElementById('playerStrikes');
+  const ai = document.getElementById('aiStrikes');
+  player.innerHTML = '';
+  ai.innerHTML = '';
+  for (const e of game.phaseLog) {
+    const zone = (game.phase === 1 ? e.playerAction : e.aiAction)[0];
+    const [cls, name] = map[zone] || ['', ''];
+    const tile = document.createElement('span');
+    tile.className = `strike strike-${cls}${e.blocked ? ' blocked' : ''}`;
+    tile.textContent = zone;
+    tile.title = `${name}${e.blocked ? ' (блок)' : ''}`;
+    (game.phase === 1 ? player : ai).appendChild(tile);
+  }
+}
+
+function updateHP() {
+  document.getElementById('playerHpFill').style.width = Math.max(0, game.playerHP / MAX_HP * 100) + '%';
+  document.getElementById('playerHpText').textContent = `${game.playerHP} / ${MAX_HP}`;
+  document.getElementById('aiHpFill').style.width = Math.max(0, game.aiHP / MAX_HP * 100) + '%';
+  document.getElementById('aiHpText').textContent = `${game.aiHP} / ${MAX_HP}`;
+}
+
+function renderLog() {
+  const l = document.getElementById('log');
+  if (game.phaseLog.length === 0) {
+    l.innerHTML = '<div style="color:#666;text-align:center;padding:16px;font-size:13px">Здесь будет история фазы (с рассуждениями AI)</div>';
+    return;
+  }
+  let html = '<table><thead><tr><th>#</th><th>Ты</th><th>AI</th><th>Итог</th><th>Урон</th><th>Комбо</th></tr></thead><tbody>';
+  for (const e of game.phaseLog) {
+    const playerCell = game.phase === 1 ? e.playerAction : (e.playerAction.length === 2 ? e.playerAction.split('').join('+') : e.playerAction);
+    const aiCell = game.phase === 1 ? (e.aiAction.length === 2 ? e.aiAction.split('').join('+') : e.aiAction) : e.aiAction;
+    html += `<tr>
+      <td>${e.slot}</td><td>${playerCell}</td>
+      <td>${aiCell}<span class="reason">💭 ${e.aiReasoning}</span></td>
+      <td class="${e.blocked ? 'block' : 'hit'}">${e.blocked ? 'БЛОК' : 'прошёл'}</td>
+      <td>${e.damage}</td><td class="combo">${e.combo || ''}</td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  l.innerHTML = html;
+}
+
+function renderControls() {
+  const c = document.getElementById('controls');
+  if (game.awaitingNextRound) return;
+  if (game.awaitingNextPhase) {
+    const label = game.phase === 1 ? 'Фаза 1 (ты атаковал)' : 'Фаза 2 (ты защищался)';
+    c.innerHTML = `<div class="phase-result"><h2>${label} завершена</h2>
+      <p>Твой HP: ${game.playerHP} · HP AI: ${game.aiHP}</p>
+      <button class="btn-next" onclick="nextPhase()">${game.phase === 1 ? 'Дальше → (я защищаюсь)' : 'Дальше → (итог раунда)'}</button></div>`;
+    return;
+  }
+  if (game.awaitingSplitSelect) {
+    c.innerHTML = `<div class="prompt">Сплит-защита: выбери 2 зоны из 3</div>
+      <div class="split-select">
+        <button class="btn-split" onclick="doSplit('ГК')">Г + К <small>(ноги открыты)</small></button>
+        <button class="btn-split" onclick="doSplit('ГН')">Г + Н <small>(корпус открыт)</small></button>
+        <button class="btn-split" onclick="doSplit('КН')">К + Н <small>(голова открыта)</small></button>
+      </div>
+      <div style="margin-top:10px"><button class="cancel-split" onclick="cancelSplit()">Отмена</button></div>`;
+    return;
+  }
+  if (game.phase === 1) {
+    const splitInfo = `Сплит AI: ${game.aiSplitUsed ? 'использован' : 'доступен'}`;
+    c.innerHTML = `<div class="prompt"><span class="badge badge-attack">АТАКА</span> Слот ${game.slot}: выбери зону удара</div>
+      <div class="btn-row">
+        <button class="btn-attack" onclick="doAttack('Г')">Г<br><small>Голова</small></button>
+        <button class="btn-attack" onclick="doAttack('К')">К<br><small>Корпус</small></button>
+        <button class="btn-attack" onclick="doAttack('Н')">Н<br><small>Ноги</small></button>
+      </div>
+      <div style="margin-top:8px;font-size:12px;color:#888">Твоя серия: ${game.playerStreak.length} · ${splitInfo}</div>`;
+  } else {
+    const splitBtn = game.playerSplitUsed
+      ? `<span style="font-size:12px;color:#888;align-self:center">Сплит использован</span>`
+      : `<button class="btn-split" onclick="startSplit()">Сплит<br><small>2 зоны</small></button>`;
+    c.innerHTML = `<div class="prompt"><span class="badge badge-defend">ЗАЩИТА</span> Слот ${game.slot}: выбери защиту</div>
+      <div class="btn-row">
+        <button class="btn-defend" onclick="doDefend('Г')">Г<br><small>Голова</small></button>
+        <button class="btn-defend" onclick="doDefend('К')">К<br><small>Корпус</small></button>
+        <button class="btn-defend" onclick="doDefend('Н')">Н<br><small>Ноги</small></button>
+        ${splitBtn}
+      </div>`;
+  }
+}
+
+function renderAIStats() {
+  if (!brain) return;
+  const s = brain.stats;
+  const el = document.getElementById('aiStats');
+  const source = brain.useServer
+    ? '<span class="status-ok">✓ память на диске (ai_memory.json)</span>'
+    : '<span class="status-warn">⚠ localStorage (сервер не запущен)</span>';
+  if (s.totalSlotsPlayed === 0) {
+    el.innerHTML = `${source}<br><b>Память AI пуста.</b> Сыграй несколько раундов — AI начнёт замечать паттерны.`;
+    return;
+  }
+  let topPattern = '—', maxCount = 0;
+  for (const from in s.playerAttackTransitions) {
+    for (const to in s.playerAttackTransitions[from]) {
+      const c = s.playerAttackTransitions[from][to];
+      if (c > maxCount) { maxCount = c; topPattern = `после ${from} ты часто бьёшь ${to} (${c}×)`; }
+    }
+  }
+  el.innerHTML = `${source} · слотов ${s.totalSlotsPlayed} · раундов ${s.roundsPlayed}<br>
+    <b>Топ-паттерн:</b> ${topPattern}`;
+}
+
+function exportLogs() {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    aiStats: brain.stats,
+    sessionLogs,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `terverbox_logs_${Date.now()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function resetAIMemory() {
+  if (!confirm('Сбросить всю память AI?\n(Логи матчей останутся в logs.json — экспортируй их заранее, если нужны)')) return;
+  await brain.reset();
+  renderAIStats();
+  alert('Память AI сброшена.');
+}
+
+window.addEventListener('beforeunload', () => {
+  if (brain && brain.useServer) brain.saveNow();
+});
+
+(async () => {
+  brain = new AIBrain();
+  await brain.load();
+  await loadLogs();
+  newMatch();
+})();
+</script>
+</body>
+</html>

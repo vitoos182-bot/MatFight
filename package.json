@@ -4,9 +4,11 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "start": "node bot.js"
+    "start": "node server.js"
   },
   "dependencies": {
-    "grammy": "^1.36.0"
+    "express": "^4.22.3",
+    "grammy": "^1.36.0",
+    "ws": "^8.23.1"
   }
 }

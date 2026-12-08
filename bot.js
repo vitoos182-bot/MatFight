@@ -422,33 +422,43 @@ async function main() {
 // HTTP-сервер: отдаёт WebApp (статические файлы) и держит порт для Render
 const PORT = process.env.PORT || 3000;
 const PUBLIC_FILES = {
-  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
-  '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
-  '/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8' },
-  '/game.js': { file: 'game.js', type: 'application/javascript; charset=utf-8' },
-  '/ai.js': { file: 'ai.js', type: 'application/javascript; charset=utf-8' },
+  '/': { file: 'public/index.html', type: 'text/html; charset=utf-8' },
+  '/index.html': { file: 'public/index.html', type: 'text/html; charset=utf-8' },
+  '/styles.css': { file: 'public/styles.css', type: 'text/css; charset=utf-8' },
+  '/game.js': { file: 'public/game.js', type: 'application/javascript; charset=utf-8' },
+  '/ai.js': { file: 'public/ai.js', type: 'application/javascript; charset=utf-8' },
+  '/net.js': { file: 'public/net.js', type: 'application/javascript; charset=utf-8' },
+  '/core.js': { file: 'core.js', type: 'application/javascript; charset=utf-8' },
 };
-http.createServer((req, res) => {
-  const urlPath = (req.url || '/').split('?')[0];
-  const entry = PUBLIC_FILES[urlPath];
-  if (entry) {
-    const filePath = path.join(__dirname, entry.file);
-    fs.readFile(filePath, (err, data) => {
-      if (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Error');
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': entry.type, 'Cache-Control': 'no-cache' });
-      res.end(data);
-    });
-    return;
-  }
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Bot is running');
-}).listen(PORT, () => console.log(`HTTP server on port ${PORT}`));
 
-main().catch((e) => {
-  console.error('Fatal:', e);
-  process.exit(1);
-});
+function startHttpServer() {
+  return http.createServer((req, res) => {
+    const urlPath = (req.url || '/').split('?')[0];
+    const entry = PUBLIC_FILES[urlPath];
+    if (entry) {
+      const filePath = path.join(__dirname, entry.file);
+      fs.readFile(filePath, (err, data) => {
+        if (err) {
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Error');
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': entry.type, 'Cache-Control': 'no-cache' });
+        res.end(data);
+      });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bot is running');
+  }).listen(PORT, () => console.log(`HTTP server on port ${PORT}`));
+}
+
+module.exports = { bot, main, startHttpServer };
+
+if (require.main === module) {
+  startHttpServer();
+  main().catch((e) => {
+    console.error('Fatal:', e);
+    process.exit(1);
+  });
+}

@@ -1,14 +1,29 @@
 'use strict';
 
-const ZONES = ['Г', 'К', 'Н'];
-const SPLITS = { 'ГК': ['Г','К'], 'ГН': ['Г','Н'], 'КН': ['К','Н'] };
-const MAX_SLOTS = 7;
+const Rules = (typeof window !== 'undefined' && window.Rules) ? window.Rules : {
+  ZONES: ['Г', 'К', 'Н'],
+  SPLITS: { 'ГК': ['Г','К'], 'ГН': ['Г','Н'], 'КН': ['К','Н'] },
+  MAX_SLOTS: 7,
+  WINS_NEEDED: 2,
+  MAX_ROUNDS: 5,
+  HP_CLASSIC: 100,
+  HP_HARDCORE: 200,
+  INITIATIVE_COST: 10,
+  newStreak: function(){ return { zones: [], length: 0, totalDamage: 0 }; },
+  isLestenka: function(z){ return (z[0]==='Г'&&z[1]==='К'&&z[2]==='Н') || (z[0]==='Н'&&z[1]==='К'&&z[2]==='Г'); },
+  isKacheli: function(z){ return (z[0]==='Г'&&z[1]==='Н'&&z[2]==='Г'&&z[3]==='Н') || (z[0]==='Н'&&z[1]==='Г'&&z[2]==='Н'&&z[3]==='Г'); },
+  checkCombo: function(){ return null; },
+  resolvePvPSlot: function(){ throw new Error('Rules missing'); }
+};
+const ZONES = Rules.ZONES;
+const SPLITS = Rules.SPLITS;
+const MAX_SLOTS = Rules.MAX_SLOTS;
 const MAX_STRIKE_SLOTS = 10;
-const WINS_NEEDED = 2;
-const MAX_ROUNDS = 5;
-const HP_CLASSIC = 100;
-const HP_HARDCORE = 200;
-const INITIATIVE_COST = 10;
+const WINS_NEEDED = Rules.WINS_NEEDED;
+const MAX_ROUNDS = Rules.MAX_ROUNDS;
+const HP_CLASSIC = Rules.HP_CLASSIC;
+const HP_HARDCORE = Rules.HP_HARDCORE;
+const INITIATIVE_COST = Rules.INITIATIVE_COST;
 const LS_LOGS = 'terverbox_logs';
 
 let sessionLogs = [];
@@ -48,15 +63,22 @@ async function saveLogs() {
 }
 
 /* ===== Инициализация ===== */
-function newStreak() { return { zones: [], length: 0, totalDamage: 0 }; }
+function newStreak() { return Rules.newStreak(); }
 
 function initGame() {
   pvpState = null;
   pvpSplitMode = { p1: false, p2: false };
   pvpSplitUsed = { p1: false, p2: false };
+  window.net = { roomId: null, role: null, connected: false, mode: null };
+  window.netState = null;
+  const netPanel = document.getElementById('netPanel');
+  if (netPanel) netPanel.style.display = 'none';
+  const netStatus = document.getElementById('netStatus');
+  if (netStatus) netStatus.textContent = 'Создай комнату или введи код.';
   document.getElementById('nameP1').textContent = 'Ты';
   document.getElementById('nameP2').textContent = '🤖 AI';
   game = {
+    online: false,
     matchLog: null,
     matchScore: { player: 0, ai: 0 },
     mode: null,
@@ -79,10 +101,10 @@ function initGame() {
     comboStats: {},
     playerPower: 0,
     aiPower: 0,
-    powerUnchained: false, // флаг активной неудержимости
-    powerHitsLeft: 0,      // сколько гарантированных ударов осталось
-    powerComboBase: 0,     // урон, накопленный ДО активации мощи
-    powerPlayerTurn: false, // чей сейчас ход в режиме power
+    powerUnchained: false,
+    powerHitsLeft: 0,
+    powerComboBase: 0,
+    powerPlayerTurn: false,
     aiPowerUnchained: false,
     aiPowerHitsLeft: 0,
     aiPowerComboBase: 0,
@@ -115,6 +137,13 @@ function startMode(opponent) {
   if (opponent === 'pvp') {
     document.getElementById('nameP1').textContent = 'Игрок 1';
     document.getElementById('nameP2').textContent = 'Игрок 2';
+    pvpState = { turn: 'attack', attacker: 'p1', currentAttack: null };
+    pvpSplitMode = { p1: false, p2: false };
+    pvpSplitUsed = { p1: false, p2: false };
+  } else if (opponent === 'net') {
+    const role = window.net && window.net.role;
+    document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
+    document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
     pvpState = { turn: 'attack', attacker: 'p1', currentAttack: null };
     pvpSplitMode = { p1: false, p2: false };
     pvpSplitUsed = { p1: false, p2: false };
@@ -157,7 +186,12 @@ function startMode(opponent) {
   }
 }
 
-function chooseInitiative(who) {
+function chooseInitiative(who, remote) {
+  if (isNetMode() && !remote) {
+    if (myNetSide() !== 'p1') return;
+    sendAction({ kind: 'initiative', who: who === 'player' ? 'p1' : 'p2' });
+    return;
+  }
   game.awaitingInitiative = false;
   game.playerSplitUsed = false;
   game.aiSplitUsed = false;
@@ -172,7 +206,7 @@ function chooseInitiative(who) {
   pvpSplitUsed = { p1: false, p2: false };
   if (who === 'player') { game.playerHP -= INITIATIVE_COST; game.attacker = 'player'; }
   else { game.aiHP -= INITIATIVE_COST; game.attacker = 'ai'; }
-  if (game.opponent === 'pvp') {
+  if (game.opponent === 'pvp' || game.opponent === 'net') {
     pvpState = { turn: 'attack', attacker: (who === 'player' ? 'p1' : 'p2'), currentAttack: null };
     pvpSplitMode = { p1: false, p2: false };
   }
@@ -217,33 +251,9 @@ function startPhase(p) {
 }
 
 /* ===== Комбо ===== */
-function isLestenka(z) { return (z[0]==='Г'&&z[1]==='К'&&z[2]==='Н') || (z[0]==='Н'&&z[1]==='К'&&z[2]==='Г'); }
-function isKacheli(z) { return (z[0]==='Г'&&z[1]==='Н'&&z[2]==='Г'&&z[3]==='Н') || (z[0]==='Н'&&z[1]==='Г'&&z[2]==='Н'&&z[3]==='Г'); }
-
-function checkCombo(zones) {
-  const n = zones.length;
-  if (n >= 4) {
-    const z = zones.slice(-4);
-    if (z.every(x => x === z[0])) return { length: 4, mult: 1.50, name: 'Четвёрка в зону', tier: 'epic' };
-    if (z[0] === z[1] && z[2] === z[3] && z[0] !== z[2]) return { length: 4, mult: .60, name: 'Молот', tier: 'epic' };
-    if (isKacheli(z)) return { length: 4, mult: .75, name: 'Качели', tier: 'main' };
-    if (z[2] === z[3] && (z[0] === 'Г' || z[0] === 'Н') && z[1] === 'К' && z[0] !== z[2]) return { length: 4, mult: .60, name: 'Глубина', tier: 'epic' };
-    if (z[0] === z[3]) return { length: 4, mult: .50, name: 'Возврат', tier: 'discount' };
-    if (z[0] === z[2] && z[1] === z[3] && z[0] !== z[1]) return { length: 4, mult: .50, name: 'Зигзаг', tier: 'discount' };
-  }
-  if (n >= 3) {
-    const z = zones.slice(-3);
-    if (isLestenka(z)) return { length: 3, mult: .50, name: 'Лесенка', tier: 'main' };
-    if (z.every(x => x === z[0])) return { length: 3, mult: 1.00, name: 'Тройка в зону', tier: 'main' };
-    if (z[0] === z[1] && z[0] !== z[2]) return { length: 3, mult: .45, name: 'Крюк', tier: 'discount' };
-    if (z[0] !== z[1] && z[1] !== z[2] && z[0] !== z[2] && z[1] !== 'К') return { length: 3, mult: .30, name: 'Ступенька', tier: 'discount' };
-  }
-  if (n >= 2) {
-    const z = zones.slice(-2);
-    if (z[0] === z[1]) return { length: 2, mult: .25, name: 'Двойка в зону', tier: 'main' };
-  }
-  return null;
-}
+function isLestenka(z) { return Rules.isLestenka(z); }
+function isKacheli(z) { return Rules.isKacheli(z); }
+function checkCombo(zones) { return Rules.checkCombo(zones); }
 
 function getComboHint(streak) {
   if (!streak || streak.zones.length === 0) return "Выбери удар";
@@ -408,62 +418,25 @@ function gameStateArg() {
 
 /* ===== PvP helpers ===== */
 function resolvePvPSlot(attack, defense, attacker, defender) {
-  const covered = defense.length === 2 ? SPLITS[defense] : [defense];
-  const blocked = covered.includes(attack);
-  const streak = attacker === 'p1' ? game.playerStreak : game.aiStreak;
-  let damage = 0, comboName = '', baseThisSlot = 0, combo = null;
-
-  if (blocked) {
-    streak.zones = []; streak.length = 0; streak.totalDamage = 0;
-  } else {
-    streak.length += 1;
-    baseThisSlot = streak.length;
-    if (baseThisSlot === 1 && attack === 'К') baseThisSlot = 2;
-    damage = baseThisSlot;
-    streak.zones.push(attack);
-    combo = checkCombo(streak.zones);
-    if (combo) {
-      let sum = 0;
-      for (let i = streak.length - combo.length + 1; i <= streak.length; i++) sum += i;
-      const bonus = Math.round(sum * combo.mult);
-      damage += bonus;
-      comboName = `${combo.name} +${Math.round(combo.mult*100)}% (+${bonus})`;
-      if (!brain.stats.comboStats) brain.stats.comboStats = {};
-      const comboKey = `${attacker === 'p1' ? 'Игрок 1' : 'Игрок 2'}: ${combo.name}`;
-      if (!brain.stats.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { count: 0, totalDamage: 0, totalBonus: 0, tier: combo.tier };
-      brain.stats.comboStats[comboKey].count++;
-      brain.stats.comboStats[comboKey].totalBonus += bonus;
-      brain.stats.comboStats[comboKey].totalDamage += damage;
-      if (!game.comboStats[comboKey]) game.comboStats[comboKey] = { count: 0, totalDamage: 0, totalBonus: 0, tier: combo.tier };
-      game.comboStats[comboKey].count++;
-      game.comboStats[comboKey].totalBonus += bonus;
-      game.comboStats[comboKey].totalDamage += damage;
+  const result = Rules.resolvePvPSlot(game, attack, defense, attacker);
+  // sync local combo stats to AI memory for local PvP
+  if (result && result.entry && result.entry.combo && brain && brain.stats) {
+    if (!brain.stats.comboStats) brain.stats.comboStats = {};
+    const m = String(result.entry.combo).match(/^(.+?) \+/);
+    const name = m ? m[1] : null;
+    if (name) {
+      const comboKey = `${attacker === 'p1' ? 'Игрок 1' : 'Игрок 2'}: ${name}`;
+      // Rules already updated game.comboStats; mirror to brain.stats
+      if (game.comboStats && game.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { ...game.comboStats[comboKey] };
       brain.save();
     }
-    streak.totalDamage += damage;
   }
-
   if (attacker === 'p1') {
-    game.aiHP = Math.max(0, game.aiHP - damage);
-    if (damage > 0) showDamage('ai', damage);
+    if (result.damage > 0) showDamage('ai', result.damage);
   } else {
-    game.playerHP = Math.max(0, game.playerHP - damage);
-    if (damage > 0) showDamage('player', damage);
+    if (result.damage > 0) showDamage('player', result.damage);
   }
-
-  game.phaseLog.push({
-    slot: game.slot,
-    attacker: attacker === 'p1' ? 'player' : 'ai',
-    playerAction: attacker === 'p1' ? attack : defense,
-    aiAction: attacker === 'p1' ? defense : attack,
-    blocked, damage, baseDamage: baseThisSlot, combo: comboName,
-    aiReasoning: 'ПвП ход',
-    aiProbs: null, aiSplit: defense.length === 2,
-    playerStreakTotalDamage: attacker === 'p1' ? streak.totalDamage : 0,
-    aiStreakTotalDamage: attacker === 'p2' ? streak.totalDamage : 0,
-    playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
-  });
-  return { blocked, damage };
+  return { blocked: result.blocked, damage: result.damage };
 }
 
 /* ===== Power mode ===== */
@@ -745,13 +718,87 @@ function doPowerRiskAttack(zone) {
 }
 
 /* ===== Действия ===== */
-function doAttack(zone) {
+function isNetMode() {
+  return game && game.opponent === 'net' && window.net && window.net.connected;
+}
+function myNetSide() { return window.net && window.net.role === 'p2' ? 'p2' : 'p1'; }
+function isMyNetTurn() {
+  if (!isNetMode() || !window.netState) return false;
+  const st = window.netState;
+  const me = myNetSide();
+  if (st.awaitingInitiative) return me === 'p1';
+  if (st.awaitingNextPhase) return true; // both can press; server validates lightly
+  if (st.awaitingNextRound) return true;
+  if (!st.pvpState) return false;
+  if (st.pvpState.turn === 'attack') return st.pvpState.attacker === me;
+  return st.pvpState.attacker !== me;
+}
+function showNetPanel() {
+  const p = document.getElementById('netPanel');
+  if (p) p.style.display = 'flex';
+}
+function setNetStatus(text) {
+  const el = document.getElementById('netStatus');
+  if (el) el.textContent = text;
+}
+async function createNetRoom() {
+  try {
+    setNetStatus('Создаём комнату...');
+    await connectWS();
+    await createRoom(game.mode);
+  } catch (e) {
+    setNetStatus('Ошибка подключения');
+    alert('Не удалось подключиться к серверу');
+  }
+}
+async function joinNetRoom() {
+  const code = (document.getElementById('netRoomCode') || {}).value || '';
+  if (!code.trim()) { alert('Введите код комнаты'); return; }
+  try {
+    setNetStatus('Подключаемся...');
+    await connectWS();
+    await joinRoom(code.trim());
+  } catch (e) {
+    setNetStatus('Ошибка подключения');
+    alert('Не удалось подключиться к серверу');
+  }
+}
+function startNetGame() {
+  const panel = document.getElementById('netPanel');
+  if (panel) panel.style.display = 'none';
+  game.opponent = 'net';
+  game.online = true;
+  game.awaitingModeSelect = false;
+  game.awaitingOpponentSelect = false;
+  const role = window.net && window.net.role;
+  document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
+  document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
+  if (window.netState) renderFromState(window.netState);
+  else {
+    const c = document.getElementById('controls');
+    if (c) c.innerHTML = '<div class="prompt">Подключение к матчу...</div>';
+    renderHeader(); updateHP();
+  }
+}
+function renderNetGame() {
+  if (game && game.online && window.netState) renderFromState(window.netState);
+}
+window.renderNetGame = renderNetGame;
+function applyNetAction() { /* legacy no-op: authoritative server */ }
+
+function doAttack(zone, remote) {
+  if (isNetMode()) {
+    if (remote) return;
+    if (!isMyNetTurn()) return;
+    sendAction({ kind: 'attack', zone });
+    return;
+  }
   if (game.mode === 'power') return;
   if (game.awaitingNextRound || game.awaitingNextPhase) return;
   if (game.mode === 'classic' && game.slot > MAX_SLOTS) return;
 
   if (game.opponent === 'pvp') {
-    if (pvpState.turn !== 'attack') return;
+    if (!pvpState || pvpState.turn !== 'attack') return;
     pvpState.currentAttack = zone;
     pvpState.turn = 'defend';
     renderControls();
@@ -771,7 +818,13 @@ function doAttack(zone) {
   render();
 }
 
-function doDefend(zone) {
+function doDefend(zone, remote) {
+  if (isNetMode()) {
+    if (remote) return;
+    if (!isMyNetTurn()) return;
+    sendAction({ kind: 'defend', zone });
+    return;
+  }
   if (game.mode === 'power') return;
   if (game.awaitingNextRound || game.awaitingNextPhase) return;
   if (game.mode === 'classic' && game.slot > MAX_SLOTS) return;
@@ -836,12 +889,14 @@ function startSplit() {
 function cancelSplit() { game.awaitingSplitSelect = false; renderControls(); }
 
 function endPhase() {
+  if (isNetMode()) return;
   if (game.opponent === 'pvp') { endRound(); return; }
   game.awaitingNextPhase = true;
   render();
 }
 
 function nextPhase() {
+  if (isNetMode()) { sendAction({ kind: 'nextPhase' }); return; }
   game.awaitingNextPhase = false;
   if (game.phase === 1) startPhase(2);
   else endRound();
@@ -915,10 +970,51 @@ async function finalizeMatch() {
   await brain.saveNow();
 }
 
-function nextRound() { game.awaitingNextRound = false; startRound(game.round + 1); }
+function nextRound() {
+  if (isNetMode()) { sendAction({ kind: 'nextRound' }); return; }
+  game.awaitingNextRound = false; startRound(game.round + 1);
+}
 
 /* ===== Рендеринг ===== */
+function renderFromState(state) {
+  if (!state) return;
+  if (!game) return;
+  game.online = true;
+  game.opponent = 'net';
+  game.mode = state.mode || game.mode;
+  game.playerHP = state.playerHP;
+  game.aiHP = state.aiHP;
+  game.slot = state.slot;
+  game.phase = state.phase;
+  game.round = state.round;
+  game.attacker = state.attacker === 'p1' ? 'player' : 'ai';
+  game.playerStreak = state.playerStreak || newStreak();
+  game.aiStreak = state.aiStreak || newStreak();
+  game.phaseLog = Array.isArray(state.phaseLog) ? state.phaseLog : [];
+  game.matchScore = state.matchScore || game.matchScore;
+  pvpState = state.pvpState || null;
+  game.playerSplitUsed = !!state.playerSplitUsed;
+  game.aiSplitUsed = !!state.aiSplitUsed;
+  pvpSplitUsed = state.pvpSplitUsed || { p1:false, p2:false };
+  game.awaitingInitiative = !!state.awaitingInitiative;
+  game.awaitingNextPhase = !!state.awaitingNextPhase;
+  game.awaitingNextRound = !!state.awaitingNextRound;
+  game.roundOver = !!state.roundOver;
+  game.matchOver = !!state.matchOver;
+  game.comboStats = state.comboStats || {};
+
+  const role = window.net && window.net.role;
+  document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
+  document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
+  window.netState = state;
+
+  updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader();
+  const logEl = document.getElementById('log');
+  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
 function render() {
+  if (game && game.online && window.netState) { renderFromState(window.netState); return; }
   updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader();
   const logEl = document.getElementById('log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
@@ -947,13 +1043,18 @@ function renderHeader() {
     }
     return;
   }
-  if (game.opponent === 'pvp' && pvpState) {
-    hl.textContent = 'ПвП';
+  if ((game.opponent === 'pvp' || game.opponent === 'net') && pvpState) {
+    hl.textContent = game.opponent === 'net' ? `🌐 Сеть ${window.net.roomId || ''}` : 'ПвП';
     hc.textContent = game.mode === 'hardcore'
       ? `HP ${game.playerHP} — ${game.aiHP}`
       : `Матч: ${game.matchScore.player} — ${game.matchScore.ai}`;
     const acting = pvpState.turn === 'attack' ? pvpState.attacker : (pvpState.attacker === 'p1' ? 'p2' : 'p1');
-    hr.textContent = acting === 'p1' ? '⚔ Игрок 1' : '⚔ Игрок 2';
+    if (game.opponent === 'net') {
+      const mine = acting === myNetSide();
+      hr.textContent = mine ? '⚔ Твой ход' : '⏳ Ход оппонента';
+    } else {
+      hr.textContent = acting === 'p1' ? '⚔ Игрок 1' : '⚔ Игрок 2';
+    }
     return;
   }
   if (game.mode === 'classic') {
@@ -1105,14 +1206,23 @@ function renderControls() {
     const pvpBtn = game.mode === 'power'
       ? ''
       : `<button class="btn-mode pvp" onclick="startMode('pvp')">👥 Против Человека (1 комп)</button>`;
+    const netBtn = game.mode === 'power'
+      ? ''
+      : `<button class="btn-mode" onclick="showNetPanel()">🌐 Играть по сети</button>`;
     c.innerHTML = `<div class="prompt">Выбери противника (Правила: ${rulesLabel})</div>
       <button class="btn-mode" onclick="startMode('ai')">🤖 Против Бота</button>
       ${pvpBtn}
+      ${netBtn}
       <button class="btn-mode" style="background:#555" onclick="initGame()">Назад</button>`;
     return;
   }
   if (game.awaitingInitiative) {
-    const pvp = game.opponent === 'pvp';
+    const pvp = game.opponent === 'pvp' || game.opponent === 'net';
+    const net = game.opponent === 'net';
+    if (net && myNetSide() !== 'p1') {
+      c.innerHTML = `<div class="prompt">Ожидаем выбор инициативы хостом...</div>`;
+      return;
+    }
     const firstText = pvp ? `Игрок 1 начинает (Игрок 1 −${INITIATIVE_COST} HP)` : `Я начинаю (−${INITIATIVE_COST} HP)`;
     const secondText = pvp ? `Игрок 2 начинает (Игрок 2 −${INITIATIVE_COST} HP)` : `AI начинает (AI −${INITIATIVE_COST} HP)`;
     c.innerHTML = `<div class="prompt">Кто начинает? (заплатит ${INITIATIVE_COST} HP)</div>
@@ -1120,7 +1230,20 @@ function renderControls() {
       <button class="btn-init" onclick="chooseInitiative('ai')">${secondText}</button>`;
     return;
   }
-  if (game.awaitingNextRound) return;
+  if (game.awaitingNextRound) {
+    if (isNetMode()) {
+      const finalWinner = game.matchScore.player > game.matchScore.ai ? 'player' : (game.matchScore.ai > game.matchScore.player ? 'ai' : 'draw');
+      const p1Name = (window.net && window.net.role === 'p2') ? 'Оппонент' : 'Ты';
+      const p2Name = (window.net && window.net.role === 'p2') ? 'Ты' : 'Оппонент';
+      const result = finalWinner === 'player' ? `${p1Name} победил(а) матч.` : (finalWinner === 'ai' ? `${p2Name} победил(а) матч.` : 'Ничья в матче.');
+      c.innerHTML = `<div class="phase-result"><h2>${game.matchOver ? 'Матч завершён' : `Раунд ${game.round} завершён`}</h2>
+        <p>HP 1: ${game.playerHP} · HP 2: ${game.aiHP}</p>
+        <p>Счёт матча: ${game.matchScore.player} — ${game.matchScore.ai}</p>
+        ${game.matchOver ? `<p>${result}</p><button class="btn-next" onclick="initGame()">Новый матч</button>` : `<button class="btn-next" onclick="nextRound()">Следующий раунд</button>`}</div>`;
+      return;
+    }
+    return;
+  }
   if (game.awaitingNextPhase) {
     const label = game.phase === 1 ? 'Фаза 1 (атака)' : 'Фаза 2 (защита)';
     c.innerHTML = `<div class="phase-result"><h2>${label}</h2>
@@ -1177,11 +1300,18 @@ function renderControls() {
       </div>`;
     return;
   }
-  const isPvP = game.opponent === 'pvp';
+  const isPvP = game.opponent === 'pvp' || game.opponent === 'net';
   if (isPvP) {
+    if (!pvpState) return;
+    if (game.opponent === 'net' && !isMyNetTurn()) {
+      const who = pvpState.turn === 'attack' ? 'Оппонент атакует...' : 'Оппонент защищается...';
+      c.innerHTML = `<div class="prompt"><span class="badge badge-defend">СЕТЬ</span> ${who}</div>
+        <div class="streak-indicator">Ожидаем ход оппонента</div>`;
+      return;
+    }
     if (pvpState.turn === 'attack') {
-      const attackerName = pvpState.attacker === 'p1' ? 'Игрок 1' : 'Игрок 2';
-      const keys = pvpState.attacker === 'p1' ? '1 (Г), 2 (К), 3 (Н)' : '7 (Г), 8 (К), 9 (Н)';
+      const attackerName = game.opponent === 'net' ? 'Ты' : (pvpState.attacker === 'p1' ? 'Игрок 1' : 'Игрок 2');
+      const keys = (game.opponent === 'net') ? '1 (Г), 2 (К), 3 (Н)' : (pvpState.attacker === 'p1' ? '1 (Г), 2 (К), 3 (Н)' : '7 (Г), 8 (К), 9 (Н)');
       c.innerHTML = `<div class="streak-indicator">👤 <b>${attackerName}</b> атакует<br><span style="color:#f0c040;font-size:12px;margin-top:4px;display:inline-block">💡 Клавиши: ${keys}</span></div>
       <div class="prompt"><span class="badge badge-attack">АТАКА</span> Слот ${game.slot}: зона удара</div>
       <div class="btn-row">
@@ -1190,8 +1320,8 @@ function renderControls() {
         <button class="btn-attack" onclick="doAttack('Н')">Н<br><small>Ноги</small></button>
       </div>`;
     } else {
-      const defenderName = pvpState.attacker === 'p1' ? 'Игрок 2' : 'Игрок 1';
-      const isP2Def = pvpState.attacker === 'p1';
+      const defenderName = game.opponent === 'net' ? 'Ты' : (pvpState.attacker === 'p1' ? 'Игрок 2' : 'Игрок 1');
+      const isP2Def = game.opponent === 'net' ? (myNetSide() === 'p2') : (pvpState.attacker === 'p1');
       const splitUsed = isP2Def ? pvpSplitUsed.p2 : pvpSplitUsed.p1;
       const splitMode = (isP2Def ? pvpSplitMode.p2 : pvpSplitMode.p1) && !splitUsed;
       const splitKey = isP2Def ? '0' : '4';
@@ -1428,4 +1558,26 @@ window.addEventListener('beforeunload', () => {
   await brain.load();
   await loadLogs();
   initGame();
+  if (window.netApi && window.netApi.onNetEvent) {
+    window.netApi.onNetEvent((event, data) => {
+      if (event === 'created') {
+        window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = false; window.net.mode = data.mode;
+        setNetStatus(`Комната ${data.roomId} создана. Ждём оппонента...`);
+      } else if (event === 'joined') {
+        window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = true; window.net.mode = data.mode;
+        setNetStatus(`Подключено к комнате ${data.roomId}. Старт...`);
+        if (game) game.mode = data.mode;
+        startNetGame();
+      } else if (event === 'opponent_joined') {
+        window.net.connected = true; window.net.mode = data.mode;
+        setNetStatus(`Оппонент подключился. Комната ${window.net.roomId}.`);
+        startNetGame();
+      } else if (event === 'action') {
+        // legacy relay ignored; authoritative state comes via 'state'
+      } else if (event === 'opponent_left' || event === 'room_closed') {
+        if (window.net) window.net.connected = false;
+        if (game) game.online = false;
+      }
+    });
+  }
 })();

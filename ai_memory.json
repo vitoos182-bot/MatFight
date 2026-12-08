@@ -1,0 +1,12 @@
+{
+  "playerAttackSeq": [],
+  "playerDefenseSeq": [],
+  "playerAttackTransitions": {},
+  "playerDefenseTransitions": {},
+  "playerSplitSlots": [],
+  "roundsPlayed": 0,
+  "totalSlotsPlayed": 0,
+  "comboStats": {},
+  "aiRecentAttempts": [],
+  "aiConsecutiveBlocks": 0
+}
