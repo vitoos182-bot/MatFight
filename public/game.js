@@ -257,29 +257,30 @@ function checkCombo(zones) { return Rules.checkCombo(zones); }
 
 function getComboHint(streak) {
   if (!streak || streak.zones.length === 0) return "Выбери удар";
-  const n = streak.zones.length;
-  const last = streak.zones[n-1];
-  const prev = n >= 2 ? streak.zones[n-2] : null;
-  const prev2 = n >= 3 ? streak.zones[n-3] : null;
+  const z = streak.zones;
+  const n = z.length;
+  const last = z[n-1];
+  const prev = n >= 2 ? z[n-2] : null;
+  const prev2 = n >= 3 ? z[n-3] : null;
+  if (n >= 4) {
+    const t4 = z.slice(-4).join('');
+    if (t4 === 'ГКНГ' || t4 === 'НКГН') return `Удар в <b>К</b> завершит Идеальную Лесенку (15 урона)!`;
+  }
+  if (n >= 3) {
+    const t3 = z.slice(-3).join('');
+    if (prev2 === prev && prev === last) return `Удар в <b>${last}</b> завершит Четверку (+6)!`;
+    if (prev2 === prev && prev !== last) return `Удар в <b>${last}</b> завершит Молот (+5)!`;
+    if (t3 === 'ГНГ') return `Удар в <b>Н</b> завершит Качели (+2)`;
+    if (t3 === 'НГН') return `Удар в <b>Г</b> завершит Качели (+2)`;
+  }
+  if (n >= 2) {
+    if (prev === 'Г' && last === 'К') return `Удар в <b>Н</b> завершит Лесенку (+2)`;
+    if (prev === 'Н' && last === 'К') return `Удар в <b>Г</b> завершит Лесенку (+2)`;
+    if (prev === last) return `Удар в <b>${last}</b> даст Тройку`;
+  }
   if (n === 1) {
-    if (last === 'Г' || last === 'Н') return `Удар в <b>К</b> начнёт Лесенку`;
     if (last === 'К') return `Удар в <b>К</b> начнёт Двойку`;
-  }
-  if (n === 2) {
-    if (prev === last) return `Удар в <b>${last}</b> даст Тройку, а в <b>${ZONES.filter(z=>z!==last)[0]}</b> — Крюк`;
-    if (last === 'К' && (prev === 'Г' || prev === 'Н')) {
-      const finish = prev === 'Г' ? 'Н' : 'Г';
-      return `Удар в <b>${finish}</b> завершит Лесенку (+50%)`;
-    }
-    if (prev && prev !== last && last !== 'К') {
-      const third = ZONES.find(z => z !== prev && z !== last);
-      return `Удар в <b>${third}</b> завершит Ступеньку (+30%)`;
-    }
-  }
-  if (n === 3) {
-    if (prev2 && prev && prev2 === prev && prev !== last) return `Удар в <b>${last}</b> завершит Молот (+60%)!`;
-    if (prev === 'К' && (prev2 === 'Г' || prev2 === 'Н') && last !== prev2) return `Удар в <b>${last}</b> даст Глубину (+60%), а в <b>${prev2}</b> — Возврат`;
-    if (prev2 === prev && prev === last) return `Удар в <b>${last}</b> даст Четвёрку (+150%)!`;
+    return `Удар в <b>${last}</b> даст Двойку, а в <b>К</b> — Лесенку`;
   }
   return `Удар в <b>${last}</b> продолжит серию`;
 }
@@ -307,11 +308,9 @@ function resolveSlot(attack, defense, playerIsAttacker, aiReasoning, aiProbs, ai
     streak.zones.push(attack);
     combo = checkCombo(streak.zones);
     if (combo) {
-      let sum = 0;
-      for (let i = streak.length - combo.length + 1; i <= streak.length; i++) sum += i;
-      const bonus = Math.round(sum * combo.mult);
+      const bonus = combo.bonus;
       damage += bonus;
-      comboName = `${combo.name} +${Math.round(combo.mult*100)}% (+${bonus})`;
+      comboName = `${combo.name} +${combo.totalBonus}`;
       if (!brain.stats.comboStats) brain.stats.comboStats = {};
       const comboKey = `${playerIsAttacker ? (game.opponent === 'pvp' ? 'Игрок 1' : 'Ты') : (game.opponent === 'pvp' ? 'Игрок 2' : 'AI')}: ${combo.name}`;
       if (!brain.stats.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { count: 0, totalDamage: 0, totalBonus: 0, tier: combo.tier };
@@ -337,12 +336,16 @@ function resolveSlot(attack, defense, playerIsAttacker, aiReasoning, aiProbs, ai
     if (damage > 0) showDamage('player', damage);
   }
 
+  const comboMeta = combo ? { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus } : null;
   const entry = {
     slot: game.slot,
     attacker: playerIsAttacker ? 'player' : 'ai',
     playerAction: playerIsAttacker ? attack : defense,
     aiAction: playerIsAttacker ? defense : attack,
     aiReasoning, blocked, damage, baseDamage: baseThisSlot, combo: comboName,
+    comboMeta,
+    playerComboMeta: playerIsAttacker ? comboMeta : null,
+    aiComboMeta: playerIsAttacker ? null : comboMeta,
     aiProbs: aiProbs || null,
     aiSplit: !!aiSplit,
     playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
@@ -443,13 +446,13 @@ function resolvePvPSlot(attack, defense, attacker, defender) {
 function powerComboBonus(combo) {
   if (!combo) return 0;
   const map = {
-    'Двойка в зону': 10,
+    'Двойка': 10,
     'Лесенка': 20,
-    'Тройка в зону': 20,
+    'Тройка': 20,
     'Качели': 25,
     'Молот': 30,
-    'Глубина': 30,
-    'Четвёрка в зону': 40,
+    'Четверка': 40,
+    'Идеальная Лесенка': 50,
   };
   if (map[combo.name] != null) return map[combo.name];
   return combo.tier === 'epic' ? 30 : 10;
@@ -463,14 +466,13 @@ function powerStrike(side, zone, multiplier) {
   let dmg = base;
   streak.zones.push(zone);
   const combo = checkCombo(streak.zones);
-  let comboName = '', comboPower = 0;
+  let comboName = '', comboPower = 0, comboMeta = null;
   if (combo) {
-    let sum = 0;
-    for (let i = streak.length - combo.length + 1; i <= streak.length; i++) sum += i;
-    const bonus = Math.round(sum * combo.mult);
+    const bonus = combo.bonus;
     dmg += bonus;
-    comboName = `${combo.name} +${Math.round(combo.mult * 100)}% (+${bonus})`;
+    comboName = `${combo.name} +${combo.totalBonus}`;
     comboPower = powerComboBonus(combo);
+    comboMeta = { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus };
     
     // Записываем статистику комбо
     if (!game.comboStats) game.comboStats = {};
@@ -497,7 +499,7 @@ function powerStrike(side, zone, multiplier) {
     game.playerHP = Math.max(0, game.playerHP - dmg);
     showDamage('player', dmg);
   }
-  return { dmg, comboName, comboPower, base };
+  return { dmg, comboName, comboPower, base, comboMeta };
 }
 
 function powerCovered(zone) {
@@ -526,12 +528,13 @@ function resolvePowerTurn(playerAction, aiAction) {
   const pAtk = playerAction.type === 'attack';
   const aAtk = aiAction.type === 'attack';
   let pDamage = 0, aDamage = 0, pCombo = '', aCombo = '';
+  let pComboMeta = null, aComboMeta = null;
   let pBlocked = false, aBlocked = false;
 
   if (pAtk) {
     if (aAtk) {
       const r = powerStrike('player', playerAction.zone, 1);
-      pDamage = r.dmg; pCombo = r.comboName;
+      pDamage = r.dmg; pCombo = r.comboName; pComboMeta = r.comboMeta;
       if (r.comboPower > 0) powerAddPower('player', r.comboPower);
     } else if (game.powerHitsLeft <= 0 && powerCovered(aiAction.zone).includes(playerAction.zone)) {
       pBlocked = true;
@@ -539,7 +542,7 @@ function resolvePowerTurn(playerAction, aiAction) {
       game.playerStreak = newStreak();
     } else {
       const r = powerStrike('player', playerAction.zone, 1);
-      pDamage = r.dmg; pCombo = r.comboName;
+      pDamage = r.dmg; pCombo = r.comboName; pComboMeta = r.comboMeta;
       if (r.comboPower > 0) powerAddPower('player', r.comboPower);
     }
   }
@@ -553,13 +556,13 @@ function resolvePowerTurn(playerAction, aiAction) {
         game.aiStreak = newStreak();
       } else {
         const r = powerStrike('ai', aiAction.zone, 1);
-        aDamage = r.dmg; aCombo = r.comboName;
+        aDamage = r.dmg; aCombo = r.comboName; aComboMeta = r.comboMeta;
         if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
       }
     } else {
       const mult = aiUnchained ? 1.5 : 1;
       const r = powerStrike('ai', aiAction.zone, mult);
-      aDamage = r.dmg; aCombo = r.comboName;
+      aDamage = r.dmg; aCombo = r.comboName; aComboMeta = r.comboMeta;
       if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
     }
     if (aiUnchained) {
@@ -583,6 +586,9 @@ function resolvePowerTurn(playerAction, aiAction) {
     damage: pDamage,
     baseDamage: pDamage,
     combo: pCombo,
+    comboMeta: pComboMeta,
+    playerComboMeta: pComboMeta,
+    aiComboMeta: aComboMeta,
     aiReasoning: aiAction.reasoning || 'Power ход',
     aiProbs: null,
     aiSplit: aiAction.zone && aiAction.zone.length === 2,
@@ -727,11 +733,15 @@ function isMyNetTurn() {
   const st = window.netState;
   const me = myNetSide();
   if (st.awaitingInitiative) return me === 'p1';
-  if (st.awaitingNextPhase) return true; // both can press; server validates lightly
+  if (st.awaitingNextPhase) return true;
   if (st.awaitingNextRound) return true;
   if (!st.pvpState) return false;
   if (st.pvpState.turn === 'attack') return st.pvpState.attacker === me;
-  return st.pvpState.attacker !== me;
+  if (st.pvpState.turn === 'defend') {
+    const defender = st.pvpState.attacker === 'p1' ? 'p2' : 'p1';
+    return defender === me;
+  }
+  return false;
 }
 function showNetPanel() {
   const p = document.getElementById('netPanel');
@@ -790,6 +800,9 @@ function doAttack(zone, remote) {
   if (isNetMode()) {
     if (remote) return;
     if (!isMyNetTurn()) return;
+    const st = window.netState;
+    // Клиентская страховка от рассинхрона: не даём отправить атаку не в свой ход
+    if (!st || !st.pvpState || st.pvpState.turn !== 'attack') return;
     sendAction({ kind: 'attack', zone });
     return;
   }
@@ -822,6 +835,9 @@ function doDefend(zone, remote) {
   if (isNetMode()) {
     if (remote) return;
     if (!isMyNetTurn()) return;
+    const st = window.netState;
+    // Клиентская страховка от рассинхрона: не даём отправить деф не в свой ход
+    if (!st || !st.pvpState || st.pvpState.turn !== 'defend') return;
     sendAction({ kind: 'defend', zone });
     return;
   }
@@ -1092,12 +1108,37 @@ function renderStrikes() {
     const aAction = e.aiAction || '';
     const pIsDefense = e.playerActionType ? e.playerActionType === 'defend' : (e.attacker === 'ai');
     const aIsDefense = e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player');
-    if (pAction) playerStrikes.push({ raw: pAction, blocked: e.blocked && e.attacker === 'player', isDefense: pIsDefense, unchained: !!e.unchained && e.attacker === 'player' });
-    if (aAction) aiStrikes.push({ raw: aAction, blocked: e.blocked && e.attacker === 'ai', isDefense: aIsDefense, unchained: !!e.unchained && e.attacker === 'ai' });
+    const pMeta = !pIsDefense ? (e.playerComboMeta || (e.attacker === 'player' ? e.comboMeta : null)) : null;
+    const aMeta = !aIsDefense ? (e.aiComboMeta || (e.attacker === 'ai' ? e.comboMeta : null)) : null;
+    if (pAction) playerStrikes.push({ raw: pAction, blocked: e.blocked && e.attacker === 'player', isDefense: pIsDefense, unchained: !!e.unchained && e.attacker === 'player', comboMeta: pMeta || null });
+    if (aAction) aiStrikes.push({ raw: aAction, blocked: e.blocked && e.attacker === 'ai', isDefense: aIsDefense, unchained: !!e.unchained && e.attacker === 'ai', comboMeta: aMeta || null });
   }
   const pSlice = playerStrikes.slice(-MAX_STRIKE_SLOTS);
   const aSlice = aiStrikes.slice(-MAX_STRIKE_SLOTS);
-  const renderOne = (parent, item, animate) => {
+
+  // Определяем плашки последнего завершённого комбо (рамка — для всех комбо,
+  // значок — только если он задан для этого типа комбо).
+  const comboPositions = (slice) => {
+    const out = {};
+    let lastAtk = -1;
+    for (let i = slice.length - 1; i >= 0; i--) {
+      if (!slice[i].isDefense) { lastAtk = i; break; }
+    }
+    if (lastAtk < 0) return out;
+    const meta = slice[lastAtk].comboMeta;
+    if (!meta) return out;
+    const idxs = [];
+    for (let i = lastAtk; i >= 0 && idxs.length < meta.length; i--) {
+      if (!slice[i].isDefense) idxs.push(i);
+    }
+    idxs.reverse();
+    idxs.forEach((idx, pos) => { out[idx] = { pos, total: idxs.length, meta }; });
+    return out;
+  };
+  const pCombo = comboPositions(pSlice);
+  const aCombo = comboPositions(aSlice);
+
+  const makeStrike = (item, animate) => {
     const defClass = item.isDefense ? ' defense-action' : '';
     const animClass = animate ? ' unchained-hit' : '';
     if (item.raw.length === 2) {
@@ -1110,17 +1151,45 @@ function renderStrikes() {
         t.textContent = ch;
         wrap.appendChild(t);
       }
-      parent.appendChild(wrap);
-    } else {
-      const t = document.createElement('span');
-      t.className = `strike strike-${map[item.raw][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}`;
-      t.textContent = item.raw;
-      t.title = map[item.raw][1];
-      parent.appendChild(t);
+      return wrap;
+    }
+    const t = document.createElement('span');
+    t.className = `strike strike-${map[item.raw][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}`;
+    t.textContent = item.raw;
+    t.title = map[item.raw][1];
+    return t;
+  };
+
+  // Объединяем плашки последнего комбо в один блок с общей рамкой и иконкой.
+  const renderSide = (parent, slice, combo) => {
+    const idxs = Object.keys(combo).map(Number).sort((a, b) => a - b);
+    const firstCombo = idxs.length ? idxs[0] : -1;
+    const lastCombo = idxs.length ? idxs[idxs.length - 1] : -1;
+    let block = null;
+    for (let i = 0; i < slice.length; i++) {
+      const animate = i === slice.length - 1 && !!slice[i].unchained;
+      const node = makeStrike(slice[i], animate);
+      if (i === firstCombo) {
+        block = document.createElement('div');
+        block.className = 'combo-block';
+        const meta = combo[i] && combo[i].meta;
+        if (meta && meta.icon) {
+          const icon = document.createElement('span');
+          icon.className = 'combo-icon';
+          icon.textContent = meta.icon;
+          block.appendChild(icon);
+        }
+        parent.appendChild(block);
+      }
+      if (block && i >= firstCombo && i <= lastCombo) {
+        block.appendChild(node);
+      } else {
+        parent.appendChild(node);
+      }
     }
   };
-  for (let i = 0; i < pSlice.length; i++) renderOne(ps, pSlice[i], i === pSlice.length - 1 && !!pSlice[i].unchained);
-  for (let i = 0; i < aSlice.length; i++) renderOne(as, aSlice[i], i === aSlice.length - 1 && !!aSlice[i].unchained);
+  renderSide(ps, pSlice, pCombo);
+  renderSide(as, aSlice, aCombo);
 }
 
 function renderLog() {

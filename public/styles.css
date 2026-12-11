@@ -96,6 +96,36 @@ button:disabled{opacity:.35;cursor:not-allowed}
 @keyframes unchainedStrike{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
 .strike.defense-action.unchained-hit{animation:unchainedStrikeDefense .5s cubic-bezier(.42,0,.58,1) both}
 @keyframes unchainedStrikeDefense{0%{transform:translateY(11px) scale(2);opacity:0}100%{transform:translateY(11px) scale(1);opacity:1}}
+/* ===== Обводка комбо: общий блок с рамкой вокруг всех плашек ===== */
+.combo-block{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  position:relative;
+  border:2px solid #ffffff;
+  border-radius:6px;
+  padding:2px;
+  box-shadow:0 0 8px rgba(255,255,255,0.5);
+  animation:drawBorder 0.3s ease-out;
+}
+.combo-icon{
+  position:absolute;
+  top:-22px;
+  left:50%;
+  transform:translateX(-50%);
+  font-size:16px;
+  line-height:1;
+  pointer-events:none;
+  animation:comboIconPop 0.3s ease-out;
+}
+@keyframes drawBorder{
+  0%{opacity:0}
+  100%{opacity:1}
+}
+@keyframes comboIconPop{
+  0%{opacity:0;transform:translateX(-50%) scale(.5)}
+  100%{opacity:1;transform:translateX(-50%) scale(1)}
+}
 .damage-float{position:absolute;top:28px;left:50%;font-size:32px;font-weight:900;line-height:1;pointer-events:none;z-index:20;color:#ff6b6b;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 12px rgba(231,76,60,.5);animation:damageFloat 1.2s ease-out forwards;white-space:nowrap}
 @keyframes damageFloat{0%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(0) scale(.7)}15%{opacity:1;transform:translateX(var(--dx, -50%)) translateY(0) scale(1.1)}100%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(-40px) scale(1)}}
 .combo-len{display:inline-block;background:#333;border-radius:3px;padding:0 5px;font-size:10px;font-weight:bold;margin-right:4px;vertical-align:middle}

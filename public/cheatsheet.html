@@ -75,13 +75,13 @@
     <h2>КОМБИНАЦИИ · ПО ТИРАМ</h2>
 
     <div class="tier tier-epic">
-      <h3>🔥 ЭПИК — топ-награда / 4 удара</h3>
+      <h3>🔥 ЭПИК — топ-награда</h3>
       <table>
         <thead><tr><th>Комбинация</th><th>Условие</th><th style="text-align:right">Бонус</th></tr></thead>
         <tbody>
-          <tr><td class="combo-name">Четвёрка в зону</td><td>4 подряд в одну зону</td><td class="combo-bonus">+150%</td></tr>
-          <tr><td class="combo-name">Молот</td><td>4 подряд двумя парами (ХХYY)</td><td class="combo-bonus">+60%</td></tr>
-          <tr><td class="combo-name">Глубина</td><td>Лесенка + 4-й = 3-му (X→К→Y→Y)</td><td class="combo-bonus">+60%</td></tr>
+          <tr><td class="combo-name">✨ Идеальная Лесенка</td><td>Г→К→Н→Г→К или Н→К→Г→Н→К (5 ударов)</td><td class="combo-bonus">15 урона</td></tr>
+          <tr><td class="combo-name">🔥 Четверка</td><td>4 подряд в одну зону (ХХХХ), поглощает Тройку</td><td class="combo-bonus">+6</td></tr>
+          <tr><td class="combo-name">🔨 Молот</td><td>Две пары любых зон (ХХYY), включает две Двойки</td><td class="combo-bonus">+5</td></tr>
         </tbody>
       </table>
     </div>
@@ -91,23 +91,10 @@
       <table>
         <thead><tr><th>Комбинация</th><th>Условие</th><th style="text-align:right">Бонус</th></tr></thead>
         <tbody>
-          <tr><td class="combo-name">Двойка в зону</td><td>2 подряд в одну зону (ХХ)</td><td class="combo-bonus">+25%</td></tr>
-          <tr><td class="combo-name">Тройка в зону</td><td>3 подряд в одну зону (ХХХ)</td><td class="combo-bonus">+100%</td></tr>
-          <tr><td class="combo-name">Лесенка</td><td>Г→К→Н или Н→К→Г</td><td class="combo-bonus">+50%</td></tr>
-          <tr><td class="combo-name">Качели</td><td>Г→Н→Г→Н или Н→Г→Н→Г</td><td class="combo-bonus">+75%</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="tier tier-discount">
-      <h3>💨 ДИСКОНТ — альтернативы с меньшей наградой</h3>
-      <table>
-        <thead><tr><th>Комбинация</th><th>Условие</th><th style="text-align:right">Бонус</th></tr></thead>
-        <tbody>
-          <tr><td class="combo-name">Крюк</td><td>ХХY (пара + другая зона)</td><td class="combo-bonus">+45%</td></tr>
-          <tr><td class="combo-name">Ступенька</td><td>3 разные, средняя ≠ К (Г→Н→К / К→Н→Г / Н→Г→К / К→Г→Н)</td><td class="combo-bonus">+30%</td></tr>
-          <tr><td class="combo-name">Зигзаг</td><td>XYXY (КГКГ / ГКГК / КНКН / НКНК)</td><td class="combo-bonus">+50%</td></tr>
-          <tr><td class="combo-name">Возврат</td><td>4 подряд: 4-й = 1-му (X→К→Y→X)</td><td class="combo-bonus">+50%</td></tr>
+          <tr><td class="combo-name">✌️ Двойка</td><td>2 подряд в одну зону (ХХ)</td><td class="combo-bonus">+1</td></tr>
+          <tr><td class="combo-name">🤟 Тройка</td><td>3 подряд в одну зону (ХХХ), поглощает Двойку</td><td class="combo-bonus">+1</td></tr>
+          <tr><td class="combo-name">Лесенка</td><td>Г→К→Н или Н→К→Г</td><td class="combo-bonus">+2</td></tr>
+          <tr><td class="combo-name">Качели</td><td>Г→Н→Г→Н или Н→Г→Н→Г</td><td class="combo-bonus">+2</td></tr>
         </tbody>
       </table>
     </div>
@@ -115,11 +102,11 @@
 
   <div class="section">
     <h2>ПРИМЕРЫ · РЕАЛЬНЫЙ УРОН</h2>
-    <div class="example"><div><div class="desc"><span class="zone z-n">Н</span>→<span class="zone z-k">К</span>→<span class="zone z-g">Г</span> — Лесенка</div><div class="calc">1 + 2 + (3 + бонус +3)</div></div><div class="total">9 HP</div></div>
-    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-k">К</span>→<span class="zone z-k">К</span> — Молот</div><div class="calc">1 + 3 + 5 + (4 + бонус +6)</div></div><div class="total">16 HP</div></div>
-    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-g">Г</span> — Четвёрка</div><div class="calc">1 + 3 + 9 + (4 + бонус +15)</div></div><div class="total">25 HP</div></div>
-    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-n">Н</span>→<span class="zone z-k">К</span> — Ступенька</div><div class="calc">1 + 2 + (3 + бонус +1)</div></div><div class="total">7 HP</div></div>
-    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→БЛОК</div><div class="calc">1 + 3 + (3 + бонус +6) + 0</div></div><div class="total">13 HP</div></div>
+    <div class="example"><div><div class="desc"><span class="zone z-n">Н</span>→<span class="zone z-k">К</span>→<span class="zone z-g">Г</span> — Лесенка</div><div class="calc">1 + 2 + (3 + бонус +2)</div></div><div class="total">8 HP</div></div>
+    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-k">К</span>→<span class="zone z-k">К</span> — Молот</div><div class="calc">1 + 3 + 3 + (4 + бонус +4)</div></div><div class="total">15 HP</div></div>
+    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-g">Г</span>→<span class="zone z-g">Г</span> — Четверка</div><div class="calc">1 + 3 + 3 + (4 + бонус +5)</div></div><div class="total">16 HP</div></div>
+    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-g">Г</span> — Двойка</div><div class="calc">1 + (2 + бонус +1)</div></div><div class="total">4 HP</div></div>
+    <div class="example"><div><div class="desc"><span class="zone z-g">Г</span>→<span class="zone z-k">К</span>→<span class="zone z-n">Н</span>→<span class="zone z-g">Г</span>→<span class="zone z-k">К</span> — Идеальная Лесенка</div><div class="calc">1 + 2 + (3 + бонус +2) + 4 + (5 + бонус +13)</div></div><div class="total">30 HP</div></div>
   </div>
 
   <div class="section">

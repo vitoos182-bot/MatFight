@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🥊 Тервербокс</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -72,19 +71,14 @@
     <summary style="cursor:pointer;color:#f0c040;font-size:13px;padding:6px">📋 Комбинации (шпаргалка)</summary>
     <div style="padding:8px 4px;font-size:12px;line-height:1.7">
       <div style="color:#f39c12;font-weight:bold;margin-top:8px">🔥 ЭПИК</div>
-      <div><span class="combo-len" style="color:#f39c12">4</span>Четвёрка в зону +150% · <span style="color:#888">ГГГГ / КККК / НННН</span></div>
-      <div><span class="combo-len" style="color:#f39c12">4</span>Молот +60% · <span style="color:#888">ГГКК / ККНН / ННГГ / ГГНН / ККГГ / ННКК</span></div>
-      <div><span class="combo-len" style="color:#f39c12">4</span>Глубина +60% · <span style="color:#888">ГКНН / НКГГ</span></div>
+      <div><span class="combo-len" style="color:#f39c12">5</span>✨ Идеальная Лесенка · 15 урона · <span style="color:#888">ГКНГК / НКГНК</span></div>
+      <div><span class="combo-len" style="color:#f39c12">4</span>🔥 Четверка +6 · <span style="color:#888">ГГГГ / КККК / НННН</span></div>
+      <div><span class="combo-len" style="color:#f39c12">4</span>🔨 Молот +5 · <span style="color:#888">две пары любых зон: ГГКК / ККНН / ННГГ и т.п.</span></div>
       <div style="color:#4fc3f7;font-weight:bold;margin-top:8px">⚔️ ОСНОВА</div>
-      <div><span class="combo-len" style="color:#4fc3f7">2</span>Двойка +25% · <span style="color:#888">ГГ / КК / НН</span></div>
-      <div><span class="combo-len" style="color:#4fc3f7">3</span>Тройка +100% · <span style="color:#888">ГГГ / ККК / ННН</span></div>
-      <div><span class="combo-len" style="color:#4fc3f7">3</span>Лесенка +50% · <span style="color:#888">ГКН / НКГ</span></div>
-      <div><span class="combo-len" style="color:#4fc3f7">4</span>Качели +75% · <span style="color:#888">ГНГН / НГНГ</span></div>
-      <div style="color:#95a5a6;font-weight:bold;margin-top:8px">💨 ДИСКОНТ</div>
-      <div><span class="combo-len" style="color:#95a5a6">3</span>Крюк +45% · <span style="color:#888">ГГК / ГГН / ККГ / ККН / ННГ / ННК</span></div>
-      <div><span class="combo-len" style="color:#95a5a6">3</span>Ступенька +30% · <span style="color:#888">ГНК / НГК</span></div>
-      <div><span class="combo-len" style="color:#95a5a6">4</span>Зигзаг +50% · <span style="color:#888">ГКГК / КГКГ / ГНГН / НГНГ / КНКН / НКНК</span></div>
-      <div><span class="combo-len" style="color:#95a5a6">4</span>Возврат +50% · <span style="color:#888">ГКНГ / НКГН</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">2</span>✌️ Двойка +1 · <span style="color:#888">ГГ / КК / НН</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">3</span>🤟 Тройка +1 <span style="color:#888">(поглощает Двойку) · ГГГ / ККК / ННН</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">3</span>Лесенка +2 · <span style="color:#888">ГКН / НКГ</span></div>
+      <div><span class="combo-len" style="color:#4fc3f7">4</span>Качели +2 · <span style="color:#888">ГНГН / НГНГ</span></div>
     </div>
   </details>
 
@@ -103,34 +97,57 @@
 </div>
 
 <script>
-  // Telegram WebApp init
-  const tg = window.Telegram?.WebApp;
-  if (tg) {
-    tg.ready();
-    tg.expand();
-    tg.setHeaderColor('#1a1a2e');
-    tg.setBackgroundColor('#1a1a2e');
-    // Кнопка "Назад" для закрытия
-    if (tg.BackButton) {
-      tg.BackButton.show();
-      tg.BackButton.onClick(() => tg.close());
+  // telegram-web-app.js грузим только внутри Telegram: в обычном браузере
+  // telegram.org может быть недоступен и раньше блокировал загрузку страницы.
+  function setupTelegram() {
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor('#1a1a2e');
+      tg.setBackgroundColor('#1a1a2e');
+      // Кнопка "Назад" для закрытия
+      if (tg.BackButton) {
+        tg.BackButton.show();
+        tg.BackButton.onClick(() => tg.close());
+      }
+      // Показываем имя пользователя
+      const user = tg.initDataUnsafe?.user;
+      if (user && user.first_name) {
+        document.getElementById('nameP1').textContent = user.first_name;
+      }
     }
-    // Показываем имя пользователя
-    const user = tg.initDataUnsafe?.user;
-    if (user && user.first_name) {
-      document.getElementById('nameP1').textContent = user.first_name;
+    // Блокируем случайное закрытие
+    window.addEventListener('beforeunload', (e) => {
+      if (tg) { e.preventDefault(); }
+    });
+    // На десктопе лог открыт, на мобилке/Telegram свёрнут
+    const logDetails = document.getElementById('logDetails');
+    if (logDetails) {
+      if (window.innerWidth > 600 && !window.Telegram?.WebApp?.initData) logDetails.setAttribute('open', '');
+      else logDetails.removeAttribute('open');
     }
   }
-  // Блокируем случайное закрытие
-  window.addEventListener('beforeunload', (e) => {
-    if (tg) { e.preventDefault(); }
-  });
-  // На десктопе лог открыт, на мобилке/Telegram свёрнут
-  const logDetails = document.getElementById('logDetails');
-  if (logDetails) {
-    if (window.innerWidth > 600 && !window.Telegram?.WebApp?.initData) logDetails.setAttribute('open', '');
-    else logDetails.removeAttribute('open');
+
+  function runTelegramSetup() {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', setupTelegram);
+    } else {
+      setupTelegram();
+    }
   }
+
+  (function () {
+    const inTelegram = !!(window.TelegramWebviewProxy || (window.Telegram && window.Telegram.WebApp))
+      || /Telegram/i.test(navigator.userAgent)
+      || /tgWebApp/i.test(location.href);
+    if (!inTelegram) { runTelegramSetup(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://telegram.org/js/telegram-web-app.js';
+    s.onload = runTelegramSetup;
+    s.onerror = runTelegramSetup;
+    document.head.appendChild(s);
+  })();
 </script>
 <script src="ai.js"></script>
 <script src="/shared/rules.js"></script>

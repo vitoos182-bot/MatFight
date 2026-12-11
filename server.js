@@ -150,8 +150,8 @@ function endRound(state) {
 function endPhaseOrRound(state) {
   if (state.mode === 'hardcore') return; // hardcore has no slot phases
   if (state.phase === 1) {
-    state.awaitingNextPhase = true;
-    state.pvpState = { turn: 'attack', attacker: 'p2', currentAttack: null }; // will start on nextPhase
+    // Авто-переход во 2 фазу: атакует p2, защищается p1
+    startPhase(state, 2, 'p2');
   } else {
     endRound(state);
   }
@@ -182,10 +182,19 @@ function isActionAllowed(state, role, action) {
     return action.kind === 'initiative' && side === 'p1';
   }
   if (!state.pvpState) return false;
-  if (action.kind === 'attack') return state.pvpState.turn === 'attack' && state.pvpState.attacker === side;
+
+  if (action.kind === 'attack') {
+    // Строгая валидация очереди: атака только когда ход атаки и игрок — атакующий
+    if (state.pvpState.turn !== 'attack') return false;
+    if (state.pvpState.attacker !== side) return false;
+    return true;
+  }
   if (action.kind === 'defend') {
+    // Строгая валидация очереди: защита только когда ход защиты и игрок — защищающийся
+    if (state.pvpState.turn !== 'defend') return false;
     const defender = state.pvpState.attacker === 'p1' ? 'p2' : 'p1';
-    return state.pvpState.turn === 'defend' && defender === side;
+    if (defender !== side) return false;
+    return true;
   }
   return false;
 }
@@ -234,6 +243,8 @@ function applyAction(room, role, action) {
     const valid = Rules.ZONES.includes(zone) || ['ГК','ГН','КН'].includes(zone);
     if (!valid) return false;
     const attack = state.pvpState.currentAttack;
+    if (!attack || !Rules.ZONES.includes(attack)) return false;
+
     const currentAttacker = state.pvpState.attacker;
     const defender = currentAttacker === 'p1' ? 'p2' : 'p1';
     if (zone.length === 2) {
@@ -241,24 +252,31 @@ function applyAction(room, role, action) {
       state.pvpSplitUsed[defender] = true;
       if (defender === 'p1') state.playerSplitUsed = true; else state.aiSplitUsed = true;
     }
+
     const result = Rules.resolvePvPSlot(state, attack, zone, currentAttacker);
     state.slot++;
+    state.pvpState.currentAttack = null;
+
+    // КО завершает матч/раунд сразу
+    if (state.playerHP <= 0 || state.aiHP <= 0) {
+      const koWinner = state.playerHP <= 0 ? 'p2' : 'p1';
+      finishMatchIfNeeded(state, koWinner);
+      return true;
+    }
+
+    if (state.mode === 'classic' && state.slot > Rules.MAX_SLOTS) {
+      // Завершение фазы: принудительно переключаем атакующего/фазу/раунд
+      endPhaseOrRound(state);
+      return true;
+    }
+
+    // Обычный переход после слота
     state.pvpState.turn = 'attack';
     const nextAttacker = (state.mode === 'hardcore' && result.blocked)
       ? (currentAttacker === 'p1' ? 'p2' : 'p1')
       : currentAttacker;
     state.pvpState.attacker = nextAttacker;
     state.attacker = nextAttacker;
-    state.pvpState.currentAttack = null;
-
-    if (state.playerHP <= 0 || state.aiHP <= 0) {
-      const koWinner = state.playerHP <= 0 ? 'p2' : 'p1';
-      finishMatchIfNeeded(state, koWinner);
-      return true;
-    }
-    if (state.mode === 'classic' && state.slot > Rules.MAX_SLOTS) {
-      endPhaseOrRound(state);
-    }
     return true;
   }
 
@@ -341,6 +359,10 @@ wss.on('connection', (ws) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
+  if (!process.env.BOT_TOKEN) {
+    console.log('BOT_TOKEN не задан — Telegram-бот отключён, доступна только веб/сетевая игра.');
+    return;
+  }
   try {
     require('./bot');
   } catch (e) {
