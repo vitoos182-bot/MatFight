@@ -29,8 +29,22 @@
   }
 
   function isIdealLestenka(z) {
-    return (z[0] === 'Г' && z[1] === 'К' && z[2] === 'Н' && z[3] === 'Г' && z[4] === 'К') ||
-           (z[0] === 'Н' && z[1] === 'К' && z[2] === 'Г' && z[3] === 'Н' && z[4] === 'К');
+    if (z.length < 5) return false;
+    const w = z.slice(-5);
+    return (w[0] === 'Г' && w[1] === 'К' && w[2] === 'Н' && w[3] === 'Г' && w[4] === 'К') ||
+           (w[0] === 'Н' && w[1] === 'К' && w[2] === 'Г' && w[3] === 'Н' && w[4] === 'К');
+  }
+
+  function isHammer(z) {
+    return z[0] === z[1] && z[2] === z[3] && z[0] !== z[2];
+  }
+
+  function isMirror(z) {
+    return z.length >= 4 && z[0] === z[3] && z[1] === z[2] && z[0] !== z[1];
+  }
+
+  function isQuad(z) {
+    return z.every(x => x === z[0]);
   }
 
   // Комбо отдаёт два значения бонуса:
@@ -40,20 +54,20 @@
   //                Молот включает две Двойки, Идеальная Лесенка поглощает Лесенку).
   function checkCombo(zones) {
     const n = zones.length;
-    if (n >= 5) {
-      const z = zones.slice(-5);
-      if (isIdealLestenka(z)) return { length: 5, totalBonus: 15, bonus: 13, name: 'Идеальная Лесенка', tier: 'epic', icon: '⚡' };
+    if (n >= 5 && isIdealLestenka(zones)) {
+      return { length: 5, totalBonus: 15, bonus: 13, name: 'Идеальная Лесенка', tier: 'epic', icon: '👑' };
     }
     if (n >= 4) {
       const z = zones.slice(-4);
-      if (z.every(x => x === z[0])) return { length: 4, totalBonus: 6, bonus: 5, name: 'Четверка', tier: 'epic', icon: '🔥' };
-      if (z[0] === z[1] && z[2] === z[3] && z[0] !== z[2]) return { length: 4, totalBonus: 5, bonus: 4, name: 'Молот', tier: 'epic', icon: '🔨' };
-      if (isKacheli(z)) return { length: 4, totalBonus: 2, bonus: 2, name: 'Качели', tier: 'main', icon: null };
+      if (isHammer(z)) return { length: 4, totalBonus: 5, bonus: 4, name: 'Молот', tier: 'epic', icon: '🔨' };
+      if (isQuad(z)) return { length: 4, totalBonus: 6, bonus: 5, name: 'Четверка', tier: 'epic', icon: '🔥' };
+      if (isMirror(z)) return { length: 4, totalBonus: 3, bonus: 3, name: 'Зеркало', tier: 'hard', icon: '🪞' };
+      if (isKacheli(z)) return { length: 4, totalBonus: 2, bonus: 2, name: 'Качели', tier: 'main', icon: '🎢' };
     }
     if (n >= 3) {
       const z = zones.slice(-3);
-      if (isLestenka(z)) return { length: 3, totalBonus: 2, bonus: 2, name: 'Лесенка', tier: 'main', icon: null };
-      if (z.every(x => x === z[0])) return { length: 3, totalBonus: 1, bonus: 0, name: 'Тройка', tier: 'main', icon: '🤟' };
+      if (isLestenka(z)) return { length: 3, totalBonus: 2, bonus: 2, name: 'Лесенка', tier: 'main', icon: '🪜' };
+      if (isQuad(z)) return { length: 3, totalBonus: 1, bonus: 0, name: 'Тройка', tier: 'main', icon: '🤟' };
     }
     if (n >= 2) {
       const z = zones.slice(-2);
@@ -88,6 +102,15 @@
         state.comboStats[comboKey].count++;
         state.comboStats[comboKey].totalBonus += bonus;
         state.comboStats[comboKey].totalDamage += damage;
+        const combosKey = attacker === 'p1' ? 'playerCombos' : 'aiCombos';
+        if (!state[combosKey] || typeof state[combosKey] !== 'object' || Array.isArray(state[combosKey])) {
+          const counts = {};
+          if (Array.isArray(state[combosKey])) {
+            for (const name of state[combosKey]) counts[name] = (counts[name] || 0) + 1;
+          }
+          state[combosKey] = counts;
+        }
+        state[combosKey][combo.name] = (state[combosKey][combo.name] || 0) + 1;
       }
       streak.totalDamage += damage;
     }
@@ -128,6 +151,6 @@
 
   return {
     ZONES, SPLITS, MAX_SLOTS, WINS_NEEDED, MAX_ROUNDS, HP_CLASSIC, HP_HARDCORE, INITIATIVE_COST,
-    newStreak, isLestenka, isKacheli, isIdealLestenka, checkCombo, resolvePvPSlot
+    newStreak, isLestenka, isKacheli, isIdealLestenka, isHammer, isMirror, isQuad, checkCombo, resolvePvPSlot
   };
 });

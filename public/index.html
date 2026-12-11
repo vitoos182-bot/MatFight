@@ -24,13 +24,13 @@
     </div>
     <div class="fighter" id="playerFighter">
       <div class="strikes" id="playerStrikes"></div>
-      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="75" x2="15" y2="110" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="75" x2="45" y2="110" stroke="#4fc3f7" stroke-width="3"/></svg>
+      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#4fc3f7" stroke-width="3"/><g class="fighter-legs fighter-legs-straight" fill="none" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round"><line x1="30" y1="75" x2="15" y2="110"/><line x1="30" y1="75" x2="45" y2="110"/></g><g class="fighter-legs fighter-legs-bent" fill="none" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="30,75 20,92 14,110"/><polyline points="30,75 40,92 46,110"/></g></svg>
       <div class="name" id="nameP1">Ты</div>
       <div class="hp-bar"><div class="hp-fill" id="playerHpFill" style="width:100%"></div><div class="hp-text" id="playerHpText">100 / 100</div></div>
     </div>
     <div class="fighter" id="aiFighter">
       <div class="strikes" id="aiStrikes"></div>
-      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="75" x2="15" y2="110" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="75" x2="45" y2="110" stroke="#f39c12" stroke-width="3"/></svg>
+      <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#f39c12" stroke-width="3"/><g class="fighter-legs fighter-legs-straight" fill="none" stroke="#f39c12" stroke-width="3" stroke-linecap="round"><line x1="30" y1="75" x2="15" y2="110"/><line x1="30" y1="75" x2="45" y2="110"/></g><g class="fighter-legs fighter-legs-bent" fill="none" stroke="#f39c12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="30,75 20,92 14,110"/><polyline points="30,75 40,92 46,110"/></g></svg>
       <div class="name" id="nameP2">🤖 AI</div>
       <div class="hp-bar"><div class="hp-fill" id="aiHpFill" style="width:100%"></div><div class="hp-text" id="aiHpText">100 / 100</div></div>
     </div>
@@ -74,6 +74,8 @@
       <div><span class="combo-len" style="color:#f39c12">5</span>✨ Идеальная Лесенка · 15 урона · <span style="color:#888">ГКНГК / НКГНК</span></div>
       <div><span class="combo-len" style="color:#f39c12">4</span>🔥 Четверка +6 · <span style="color:#888">ГГГГ / КККК / НННН</span></div>
       <div><span class="combo-len" style="color:#f39c12">4</span>🔨 Молот +5 · <span style="color:#888">две пары любых зон: ГГКК / ККНН / ННГГ и т.п.</span></div>
+      <div style="color:#9b59b6;font-weight:bold;margin-top:8px">🧩 СЛОЖНЫЕ</div>
+      <div><span class="combo-len" style="color:#9b59b6">4</span>🪞 Зеркало +3 · <span style="color:#888">НГГН / ГННГ / КННК / НККН</span></div>
       <div style="color:#4fc3f7;font-weight:bold;margin-top:8px">⚔️ ОСНОВА</div>
       <div><span class="combo-len" style="color:#4fc3f7">2</span>✌️ Двойка +1 · <span style="color:#888">ГГ / КК / НН</span></div>
       <div><span class="combo-len" style="color:#4fc3f7">3</span>🤟 Тройка +1 <span style="color:#888">(поглощает Двойку) · ГГГ / ККК / ННН</span></div>

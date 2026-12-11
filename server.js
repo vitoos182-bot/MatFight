@@ -71,6 +71,8 @@ function createGameState(mode) {
     currentRound: { number: 1, phases: [], result: null, playerHP: hp, aiHP: hp },
     currentPhase: null,
     comboStats: {},
+    playerCombos: {},
+    aiCombos: {},
   };
 }
 
@@ -217,6 +219,8 @@ function applyAction(room, role, action) {
     state.aiStreak = Rules.newStreak();
     state.phaseLog = [];
     state.comboStats = {};
+    state.playerCombos = {};
+    state.aiCombos = {};
     state.slot = 1;
     state.pvpSplitUsed = { p1: false, p2: false };
     if (who === 'p1') { state.playerHP -= Rules.INITIATIVE_COST; state.attacker = 'p1'; }

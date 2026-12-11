@@ -15,10 +15,21 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .fighter.attacking{transform:translateX(8px)}
 .fighter.hit{animation:shake .3s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.fighter svg{width:55px;height:110px}
+.fighter svg{width:55px;height:110px;transform-origin:50% 100%;transition:transform .3s ease-in-out}
 .fighter svg *{transition:none}
+.fighter svg .fighter-legs{transition:opacity .2s ease}
+.fighter-legs-bent{opacity:0}
+.fighter.fighter-waiting svg .fighter-legs-straight{opacity:0}
+.fighter.fighter-waiting svg .fighter-legs-bent{opacity:1}
+.fighter.fighter-waiting svg{transform:scaleY(.9) translateY(5px);transition:transform .3s ease-in-out}
 .fighter.damaged svg *{stroke:#ff3b30 !important}
 .fighter.damaged svg circle{fill:none !important}
+.combo-badges-left{position:absolute;left:-35px;right:auto;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;padding:5px}
+.combo-badges-right{position:absolute;right:-35px;left:auto;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;padding:5px}
+.combo-badges{font-size:16px;line-height:1;z-index:10;pointer-events:none}
+.combo-badges span{font-size:16px;line-height:1}
+.combo-badge{display:inline-flex;align-items:center;gap:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.combo-count{font-size:10px;font-weight:bold}
 .fighter .name{font-size:12px;color:#aaa}
 .hp-bar{width:130px;height:16px;background:#333;border-radius:8px;overflow:hidden;position:relative}
 .hp-fill{height:100%;background:linear-gradient(90deg,#e74c3c,#f39c12);transition:width 1s cubic-bezier(.42,0,.58,1)}
@@ -126,8 +137,10 @@ button:disabled{opacity:.35;cursor:not-allowed}
   0%{opacity:0;transform:translateX(-50%) scale(.5)}
   100%{opacity:1;transform:translateX(-50%) scale(1)}
 }
-.damage-float{position:absolute;top:28px;left:50%;font-size:32px;font-weight:900;line-height:1;pointer-events:none;z-index:20;color:#ff6b6b;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 12px rgba(231,76,60,.5);animation:damageFloat 1.2s ease-out forwards;white-space:nowrap}
-@keyframes damageFloat{0%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(0) scale(.7)}15%{opacity:1;transform:translateX(var(--dx, -50%)) translateY(0) scale(1.1)}100%{opacity:0;transform:translateX(var(--dx, -50%)) translateY(-40px) scale(1)}}
+.damage-float{position:absolute;top:40px;left:50%;font-size:32px;font-weight:900;line-height:1;pointer-events:none;z-index:20;color:#ff6b6b;text-shadow:0 2px 6px rgba(0,0,0,.8),0 0 12px rgba(231,76,60,.5);animation:damageFloat 1.2s ease-out forwards;white-space:nowrap}
+.damage-float-right{--fly:90px}
+.damage-float-left{--fly:-90px}
+@keyframes damageFloat{0%{opacity:0;transform:translateX(calc(var(--dx, -50%) + var(--fly, 0px))) translateY(0) scale(1)}15%{opacity:1;transform:translateX(calc(var(--dx, -50%) + var(--fly, 0px))) translateY(0) scale(1)}100%{opacity:0;transform:translateX(calc(var(--dx, -50%) + var(--fly, 0px))) translateY(0) scale(1.5)}}
 .combo-len{display:inline-block;background:#333;border-radius:3px;padding:0 5px;font-size:10px;font-weight:bold;margin-right:4px;vertical-align:middle}
 .btn-mode.power { background: #d35400; }
 .btn-mode.power:hover { background: #e67e22; }

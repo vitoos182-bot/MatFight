@@ -25,6 +25,19 @@ const HP_CLASSIC = Rules.HP_CLASSIC;
 const HP_HARDCORE = Rules.HP_HARDCORE;
 const INITIATIVE_COST = Rules.INITIATIVE_COST;
 const LS_LOGS = 'terverbox_logs';
+const COMBO_ICONS = {
+  'Двойка': '✌️',
+  'Тройка': '🤟',
+  'Лесенка': '🪜',
+  'Качели': '🎢',
+  'Молот': '🔨',
+  'Зеркало': '🪞',
+  'Четверка': '🔥',
+  'Идеальная Лесенка': '👑',
+};
+const COMBO_BADGE_ORDER = ['Идеальная Лесенка', 'Четверка', 'Молот', 'Зеркало', 'Качели', 'Лесенка', 'Тройка', 'Двойка'];
+const MAX_COMBO_BADGES = 6;
+const HARD_ANIM_MS = 350;
 
 let sessionLogs = [];
 let useServerLogs = false;
@@ -33,6 +46,9 @@ let pvpSplitMode = { p1: false, p2: false };
 let pvpSplitUsed = { p1: false, p2: false };
 let brain = null;
 let game = null;
+let hardcoreLockUntil = 0;
+let hardcoreLockTimer = null;
+let lastNetPvpTurn = null;
 
 /* ===== Логи ===== */
 async function loadLogs() {
@@ -69,6 +85,9 @@ function initGame() {
   pvpState = null;
   pvpSplitMode = { p1: false, p2: false };
   pvpSplitUsed = { p1: false, p2: false };
+  hardcoreLockUntil = 0;
+  lastNetPvpTurn = null;
+  if (hardcoreLockTimer) { clearTimeout(hardcoreLockTimer); hardcoreLockTimer = null; }
   window.net = { roomId: null, role: null, connected: false, mode: null };
   window.netState = null;
   const netPanel = document.getElementById('netPanel');
@@ -99,12 +118,15 @@ function initGame() {
     phaseLog: [],
     matchHistory: { attacks: [], defenses: [] },
     comboStats: {},
+    playerCombos: {},
+    aiCombos: {},
     playerPower: 0,
     aiPower: 0,
     powerUnchained: false,
     powerHitsLeft: 0,
     powerComboBase: 0,
     powerPlayerTurn: false,
+    powerWaitingSide: null,
     aiPowerUnchained: false,
     aiPowerHitsLeft: 0,
     aiPowerComboBase: 0,
@@ -165,6 +187,7 @@ function startMode(opponent) {
     game.aiPowerHitsLeft = 0;
     game.aiPowerComboBase = 0;
     game.powerPlayerTurn = true;
+    game.powerWaitingSide = null;
     game.awaitingInitiative = false;
     game.round = 1;
     startRound(1);
@@ -255,6 +278,30 @@ function isLestenka(z) { return Rules.isLestenka(z); }
 function isKacheli(z) { return Rules.isKacheli(z); }
 function checkCombo(zones) { return Rules.checkCombo(zones); }
 
+function normalizeComboCounts(value) {
+  if (!value) return {};
+  if (Array.isArray(value)) {
+    const counts = {};
+    for (const name of value) counts[name] = (counts[name] || 0) + 1;
+    return counts;
+  }
+  if (typeof value !== 'object') return {};
+  const counts = {};
+  for (const [name, raw] of Object.entries(value)) {
+    const count = Number(raw);
+    if (name && Number.isFinite(count) && count > 0) counts[name] = count;
+  }
+  return counts;
+}
+
+function recordCombo(side, name) {
+  if (!game || !name) return;
+  const key = side === 'player' ? 'playerCombos' : 'aiCombos';
+  const counts = normalizeComboCounts(game[key]);
+  counts[name] = (counts[name] || 0) + 1;
+  game[key] = counts;
+}
+
 function getComboHint(streak) {
   if (!streak || streak.zones.length === 0) return "Выбери удар";
   const z = streak.zones;
@@ -311,6 +358,7 @@ function resolveSlot(attack, defense, playerIsAttacker, aiReasoning, aiProbs, ai
       const bonus = combo.bonus;
       damage += bonus;
       comboName = `${combo.name} +${combo.totalBonus}`;
+      recordCombo(playerIsAttacker ? 'player' : 'ai', combo.name);
       if (!brain.stats.comboStats) brain.stats.comboStats = {};
       const comboKey = `${playerIsAttacker ? (game.opponent === 'pvp' ? 'Игрок 1' : 'Ты') : (game.opponent === 'pvp' ? 'Игрок 2' : 'AI')}: ${combo.name}`;
       if (!brain.stats.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { count: 0, totalDamage: 0, totalBonus: 0, tier: combo.tier };
@@ -367,24 +415,20 @@ function animateHit(playerIsAttacker) {
   setTimeout(() => { atk.classList.remove('attacking'); def.classList.remove('hit'); }, 600);
 }
 
-let activeDamageCount = 0;
 function showDamage(target, amount) {
   if (!amount || amount <= 0) return;
   const el = document.getElementById(target === 'player' ? 'playerFighter' : 'aiFighter');
   if (!el) return;
   const d = document.createElement('div');
-  d.className = 'damage-float';
+  d.className = `damage-float ${target === 'player' ? 'damage-float-right' : 'damage-float-left'}`;
   const offsetX = (Math.random() - 0.5) * 24;
-  const offsetY = (activeDamageCount % 3) * 22;
   d.style.left = `calc(50% + ${offsetX}px)`;
   d.style.setProperty('--dx', '-50%');
-  d.style.top = `${28 - offsetY}px`;
+  d.style.top = '40px';
   d.textContent = `-${amount}`;
   el.appendChild(d);
-  activeDamageCount++;
   setTimeout(() => {
     d.remove();
-    activeDamageCount = Math.max(0, activeDamageCount - 1);
   }, 1300);
 
   el.classList.add('damaged');
@@ -473,6 +517,7 @@ function powerStrike(side, zone, multiplier) {
     comboName = `${combo.name} +${combo.totalBonus}`;
     comboPower = powerComboBonus(combo);
     comboMeta = { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus };
+    recordCombo(side, combo.name);
     
     // Записываем статистику комбо
     if (!game.comboStats) game.comboStats = {};
@@ -604,23 +649,31 @@ function resolvePowerTurn(playerAction, aiAction) {
 }
 
 function doPowerAction(type, zone) {
-  if (game.mode !== 'power') return;
+  if (!game || game.mode !== 'power') return;
   if (game.awaitingNextRound || game.powerBusy) return;
   if (game.powerHitsLeft > 0 || game.powerUnchained) return;
+  const activeGame = game;
   game.powerBusy = true;
-  const aiAction = (brain && brain.choosePowerAction)
-    ? brain.choosePowerAction(gameStateArg())
-    : { type: 'attack', zone: ZONES[Math.floor(Math.random() * 3)], reasoning: 'AI ход' };
-  resolvePowerTurn({ type, zone }, aiAction);
-  game.powerPlayerTurn = true;
-  game.powerBusy = false;
-  if (game.aiHP <= 0 || game.playerHP <= 0) { render(); setTimeout(() => koWin(game.aiHP <= 0 ? 'player' : 'ai'), 700); return; }
+  game.powerWaitingSide = 'player';
   render();
+  setTimeout(() => {
+    if (game !== activeGame || game.mode !== 'power') return;
+    const aiAction = (brain && brain.choosePowerAction)
+      ? brain.choosePowerAction(gameStateArg())
+      : { type: 'attack', zone: ZONES[Math.floor(Math.random() * 3)], reasoning: 'AI ход' };
+    resolvePowerTurn({ type, zone }, aiAction);
+    game.powerPlayerTurn = true;
+    game.powerWaitingSide = 'ai';
+    game.powerBusy = false;
+    if (game.aiHP <= 0 || game.playerHP <= 0) { render(); setTimeout(() => koWin(game.aiHP <= 0 ? 'player' : 'ai'), 700); return; }
+    render();
+  }, 600);
 }
 
 function doPowerAttack(zone) {
   if (game.mode !== 'power' || game.powerHitsLeft <= 0 || game.powerBusy) return;
   game.powerBusy = true;
+  game.powerWaitingSide = 'player';
   const r = powerStrike('player', zone, 1.5);
   game.powerComboBase += r.dmg;
   game.powerHitsLeft--;
@@ -660,6 +713,7 @@ function doPowerAttack(zone) {
 
 function doPowerFinish() {
   if (game.mode !== 'power' || !game.powerUnchained || game.powerHitsLeft > 0) return;
+  game.powerWaitingSide = 'player';
   game.powerUnchained = false;
   game.powerRisk = false;
   game.powerHitsLeft = 0;
@@ -677,6 +731,7 @@ function doPowerRisk() {
 
 function doPowerRiskAttack(zone) {
   if (game.mode !== 'power' || !game.powerRisk) return;
+  game.powerWaitingSide = 'player';
   const aiDef = (brain && brain.chooseDefense)
     ? brain.chooseDefense(0, true, game.playerStreak, gameStateArg())
     : { move: ZONES[Math.floor(Math.random() * 3)] };
@@ -728,6 +783,73 @@ function isNetMode() {
   return game && game.opponent === 'net' && window.net && window.net.connected;
 }
 function myNetSide() { return window.net && window.net.role === 'p2' ? 'p2' : 'p1'; }
+function hardcoreActionLocked() {
+  return !!game && game.mode === 'hardcore' && Date.now() < hardcoreLockUntil;
+}
+function lockHardcoreActions(ms) {
+  hardcoreLockUntil = Date.now() + ms;
+  if (hardcoreLockTimer) clearTimeout(hardcoreLockTimer);
+  hardcoreLockTimer = setTimeout(() => {
+    hardcoreLockTimer = null;
+    hardcoreLockUntil = 0;
+    if (game) renderControls();
+  }, ms);
+}
+function updateFighterWaiting(state) {
+  const pf = document.getElementById('playerFighter');
+  const af = document.getElementById('aiFighter');
+  if (!pf || !af) return;
+  pf.classList.remove('fighter-waiting');
+  af.classList.remove('fighter-waiting');
+  if (state && state.mode === 'power') {
+    if (state.awaitingNextRound || state.matchOver) return;
+    const waiting = state.powerWaitingSide;
+    if (waiting === 'p1' || waiting === 'player') pf.classList.add('fighter-waiting');
+    else if (waiting === 'p2' || waiting === 'ai') af.classList.add('fighter-waiting');
+    return;
+  }
+  if (state && state.pvpState) {
+    if (state.awaitingNextPhase || state.awaitingNextRound || state.roundOver || state.matchOver) return;
+    if (state.mode === 'hardcore') {
+      if (state.pvpState.turn === 'defend') {
+        (state.pvpState.attacker === 'p1' ? pf : af).classList.add('fighter-waiting');
+      }
+      return;
+    }
+    const localSide = myNetSide();
+    const localFighter = localSide === 'p2' ? af : pf;
+    const opponentFighter = localFighter === pf ? af : pf;
+    if (state.pvpState.attacker === localSide) opponentFighter.classList.add('fighter-waiting');
+    else localFighter.classList.add('fighter-waiting');
+    return;
+  }
+  if (!game) return;
+  if (game.awaitingModeSelect || game.awaitingOpponentSelect || game.awaitingInitiative ||
+      game.awaitingNextPhase || game.awaitingNextRound || game.roundOver) return;
+  if (game.mode === 'power') {
+    const waiting = game.powerWaitingSide;
+    if (waiting === 'player' || waiting === 'p1') pf.classList.add('fighter-waiting');
+    else if (waiting === 'ai' || waiting === 'p2') af.classList.add('fighter-waiting');
+    return;
+  }
+  if (game.opponent === 'pvp' && pvpState) {
+    if (game.mode === 'hardcore') {
+      if (pvpState.turn === 'defend') {
+        (pvpState.attacker === 'p1' ? pf : af).classList.add('fighter-waiting');
+      }
+      return;
+    }
+    const waitingSide = pvpState.attacker === 'p1' ? 'p2' : 'p1';
+    (waitingSide === 'p1' ? pf : af).classList.add('fighter-waiting');
+    return;
+  }
+  if (game.mode === 'hardcore') {
+    if (game.attacker === 'ai') af.classList.add('fighter-waiting');
+    return;
+  }
+  if (game.attacker === 'ai') pf.classList.add('fighter-waiting');
+  else if (game.attacker === 'player') af.classList.add('fighter-waiting');
+}
 function isMyNetTurn() {
   if (!isNetMode() || !window.netState) return false;
   const st = window.netState;
@@ -797,6 +919,7 @@ window.renderNetGame = renderNetGame;
 function applyNetAction() { /* legacy no-op: authoritative server */ }
 
 function doAttack(zone, remote) {
+  if (hardcoreActionLocked()) return;
   if (isNetMode()) {
     if (remote) return;
     if (!isMyNetTurn()) return;
@@ -814,24 +937,42 @@ function doAttack(zone, remote) {
     if (!pvpState || pvpState.turn !== 'attack') return;
     pvpState.currentAttack = zone;
     pvpState.turn = 'defend';
-    renderControls();
+    if (game.mode === 'hardcore') lockHardcoreActions(HARD_ANIM_MS);
+    render();
     return;
   }
   if (game.awaitingSplitSelect) return;
 
-  const aiChoice = brain.chooseDefense(game.slot, !game.aiSplitUsed, game.playerStreak, gameStateArg());
-  if (aiChoice.isSplit) game.aiSplitUsed = true;
-  const result = resolveSlot(zone, aiChoice.move, true, aiChoice.reasoning, aiChoice.probs, aiChoice.isSplit);
-  brain.recordPlayerAttack(zone);
-  game.matchHistory.attacks.push(zone);
-  game.slot++;
-  if (game.aiHP <= 0) { render(); setTimeout(() => koWin('player'), 700); return; }
-  if (game.mode === 'hardcore' && result.blocked) { game.attacker = 'ai'; showTurnSwitch('cw'); }
-  if (game.mode === 'classic' && game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
-  render();
+  const resolveAttack = () => {
+    const aiChoice = brain.chooseDefense(game.slot, !game.aiSplitUsed, game.playerStreak, gameStateArg());
+    if (aiChoice.isSplit) game.aiSplitUsed = true;
+    const result = resolveSlot(zone, aiChoice.move, true, aiChoice.reasoning, aiChoice.probs, aiChoice.isSplit);
+    brain.recordPlayerAttack(zone);
+    game.matchHistory.attacks.push(zone);
+    game.slot++;
+    if (game.aiHP <= 0) { render(); setTimeout(() => koWin('player'), 700); return true; }
+    if (game.mode === 'hardcore' && result.blocked) { game.attacker = 'ai'; showTurnSwitch('cw'); }
+    if (game.mode === 'classic' && game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return true; }
+    return false;
+  };
+
+  if (game.mode === 'hardcore') {
+    const activeGame = game;
+    lockHardcoreActions(HARD_ANIM_MS);
+    render();
+    setTimeout(() => {
+      if (game !== activeGame || game.mode !== 'hardcore') return;
+      if (resolveAttack()) return;
+      lockHardcoreActions(HARD_ANIM_MS);
+      render();
+    }, HARD_ANIM_MS - 20);
+    return;
+  }
+  if (!resolveAttack()) render();
 }
 
 function doDefend(zone, remote) {
+  if (hardcoreActionLocked()) return;
   if (isNetMode()) {
     if (remote) return;
     if (!isMyNetTurn()) return;
@@ -864,6 +1005,7 @@ function doDefend(zone, remote) {
     if (switched) showTurnSwitch(nextAttacker === 'p2' ? 'cw' : 'ccw');
     if (game.aiHP <= 0 || game.playerHP <= 0) { render(); setTimeout(() => koWin(game.aiHP <= 0 ? 'player' : 'ai'), 700); return; }
     if (game.mode === 'classic' && game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
+    if (game.mode === 'hardcore') lockHardcoreActions(HARD_ANIM_MS);
     render();
     return;
   }
@@ -875,12 +1017,13 @@ function doDefend(zone, remote) {
   game.matchHistory.defenses.push(zone);
   game.slot++;
   if (game.playerHP <= 0) { render(); setTimeout(() => koWin('ai'), 700); return; }
-  if (game.mode === 'hardcore' && result.blocked) { game.attacker = 'player'; showTurnSwitch('ccw'); }
+  if (game.mode === 'hardcore' && result.blocked) { game.attacker = 'player'; showTurnSwitch('ccw'); lockHardcoreActions(HARD_ANIM_MS); }
   if (game.mode === 'classic' && game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
   render();
 }
 
 function doSplit(key) {
+  if (hardcoreActionLocked()) return;
   game.awaitingSplitSelect = false;
   game.playerSplitUsed = true;
   if (game.opponent === 'pvp') { doDefend(key); return; }
@@ -892,12 +1035,13 @@ function doSplit(key) {
   game.matchHistory.defenses.push(key);
   game.slot++;
   if (game.playerHP <= 0) { render(); setTimeout(() => koWin('ai'), 700); return; }
-  if (game.mode === 'hardcore' && result.blocked) { game.attacker = 'player'; showTurnSwitch('ccw'); }
+  if (game.mode === 'hardcore' && result.blocked) { game.attacker = 'player'; showTurnSwitch('ccw'); lockHardcoreActions(HARD_ANIM_MS); }
   if (game.mode === 'classic' && game.slot > MAX_SLOTS) { render(); setTimeout(endPhase, 500); return; }
   render();
 }
 
 function startSplit() {
+  if (hardcoreActionLocked()) return;
   if (game.attacker === 'player') return;
   game.awaitingSplitSelect = true;
   renderControls();
@@ -1009,6 +1153,12 @@ function renderFromState(state) {
   game.phaseLog = Array.isArray(state.phaseLog) ? state.phaseLog : [];
   game.matchScore = state.matchScore || game.matchScore;
   pvpState = state.pvpState || null;
+  const netTurn = state.pvpState ? state.pvpState.turn : null;
+  if (state.mode === 'hardcore' && netTurn !== lastNetPvpTurn) {
+    if (netTurn === 'defend') lockHardcoreActions(HARD_ANIM_MS);
+    else if (lastNetPvpTurn === 'defend' && netTurn === 'attack') lockHardcoreActions(HARD_ANIM_MS);
+  }
+  lastNetPvpTurn = netTurn;
   game.playerSplitUsed = !!state.playerSplitUsed;
   game.aiSplitUsed = !!state.aiSplitUsed;
   pvpSplitUsed = state.pvpSplitUsed || { p1:false, p2:false };
@@ -1018,11 +1168,15 @@ function renderFromState(state) {
   game.roundOver = !!state.roundOver;
   game.matchOver = !!state.matchOver;
   game.comboStats = state.comboStats || {};
+  game.playerCombos = normalizeComboCounts(state.playerCombos);
+  game.aiCombos = normalizeComboCounts(state.aiCombos);
+  game.powerWaitingSide = state.powerWaitingSide || null;
 
   const role = window.net && window.net.role;
   document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
   document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
   window.netState = state;
+  updateFighterWaiting(state);
 
   updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader();
   const logEl = document.getElementById('log');
@@ -1031,6 +1185,7 @@ function renderFromState(state) {
 
 function render() {
   if (game && game.online && window.netState) { renderFromState(window.netState); return; }
+  updateFighterWaiting(null);
   updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader();
   const logEl = document.getElementById('log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
@@ -1173,10 +1328,11 @@ function renderStrikes() {
         block = document.createElement('div');
         block.className = 'combo-block';
         const meta = combo[i] && combo[i].meta;
-        if (meta && meta.icon) {
+        const iconText = meta ? (COMBO_ICONS[meta.name] || meta.icon) : null;
+        if (iconText) {
           const icon = document.createElement('span');
           icon.className = 'combo-icon';
-          icon.textContent = meta.icon;
+          icon.textContent = iconText;
           block.appendChild(icon);
         }
         parent.appendChild(block);
@@ -1190,6 +1346,41 @@ function renderStrikes() {
   };
   renderSide(ps, pSlice, pCombo);
   renderSide(as, aSlice, aCombo);
+  renderComboBadges();
+}
+
+function renderComboBadges() {
+  const sides = [
+    ['playerFighter', normalizeComboCounts(game && game.playerCombos)],
+    ['aiFighter', normalizeComboCounts(game && game.aiCombos)],
+  ];
+  for (const [id, combos] of sides) {
+    const fighter = document.getElementById(id);
+    if (!fighter) continue;
+    let el = fighter.querySelector('.combo-badges');
+    if (!el) {
+      el = document.createElement('div');
+      fighter.appendChild(el);
+    }
+    el.className = `combo-badges ${id === 'playerFighter' ? 'combo-badges-left' : 'combo-badges-right'}`;
+    const shown = COMBO_BADGE_ORDER.filter(name => (combos[name] || 0) > 0).slice(0, MAX_COMBO_BADGES);
+    el.innerHTML = '';
+    for (const name of shown) {
+      const badge = document.createElement('span');
+      badge.className = 'combo-badge';
+      badge.title = name;
+      badge.textContent = COMBO_ICONS[name] || '';
+      const count = combos[name] || 0;
+      if (count > 1) {
+        const counter = document.createElement('small');
+        counter.className = 'combo-count';
+        counter.textContent = `x${count}`;
+        badge.appendChild(counter);
+      }
+      el.appendChild(badge);
+    }
+    el.style.display = shown.length ? 'flex' : 'none';
+  }
 }
 
 function renderLog() {
@@ -1327,6 +1518,10 @@ function renderControls() {
         <button class="btn-split" onclick="doSplit('ГН')">Г + Н <small>(корпус откр.)</small></button>
         <button class="btn-split" onclick="doSplit('КН')">К + Н <small>(голова откр.)</small></button>
       </div><div style="margin-top:10px"><button class="cancel-split" onclick="cancelSplit()">Отмена (Esc)</button></div>`;
+    return;
+  }
+  if (game.mode === 'hardcore' && hardcoreActionLocked()) {
+    c.innerHTML = `<div class="prompt">⏳ Боевая стойка...</div>`;
     return;
   }
   if (game.mode === 'power') {
@@ -1470,18 +1665,19 @@ function renderComboStats() {
   if (!el) return;
   const stats = (brain && brain.stats && brain.stats.comboStats) || {};
   if (Object.keys(stats).length === 0) { el.innerHTML = '<b>Пока ни одного</b>'; return; }
-  const byTier = { epic: [], main: [], discount: [] };
+  const byTier = { epic: [], hard: [], main: [], discount: [] };
   for (const [key, s] of Object.entries(stats)) {
     const tier = s.tier || 'main';
     if (byTier[tier]) byTier[tier].push([key, s]);
   }
   const tierInfo = {
     epic: { label: '🔥 ЭПИК', color: '#f39c12' },
+    hard: { label: '🧩 СЛОЖНЫЕ', color: '#9b59b6' },
     main: { label: '⚔️ ОСНОВА', color: '#4fc3f7' },
     discount: { label: '💨 ДИСКОНТ', color: '#95a5a6' }
   };
   let html = '';
-  for (const tier of ['epic', 'main', 'discount']) {
+  for (const tier of ['epic', 'hard', 'main', 'discount']) {
     const items = byTier[tier].sort((a,b) => b[1].totalDamage - a[1].totalDamage);
     if (items.length === 0) continue;
     html += `<div class="tier-label" style="color:${tierInfo[tier].color}">${tierInfo[tier].label}</div>`;
