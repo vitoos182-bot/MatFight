@@ -3,18 +3,49 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
 const { WebSocketServer } = require('ws');
 const Rules = require('./shared/rules');
 
+const AI_MEMORY_PATH = path.join(__dirname, 'ai_memory.json');
+const LOGS_PATH = path.join(__dirname, 'logs.json');
+
 const app = express();
+
+function readJsonSafe(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return fallback; }
+}
+function writeJsonSafe(file, data) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
-app.get('/health', (_req, res) => res.status(200).send('ok'));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
 const rooms = new Map(); // roomId -> room
+
+app.get('/health', (_req, res) => res.status(200).json({
+  ok: true, uptime: process.uptime(), rooms: rooms.size, wsClients: wss.clients.size,
+}));
+
+app.get('/api/ai-memory', (_req, res) => res.json(readJsonSafe(AI_MEMORY_PATH, {})));
+app.post('/api/ai-memory', (req, res) => {
+  if (!req.body || typeof req.body !== 'object') return res.status(400).json({ error: 'bad body' });
+  try { writeJsonSafe(AI_MEMORY_PATH, req.body); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/logs', (_req, res) => res.json(readJsonSafe(LOGS_PATH, [])));
+app.post('/api/logs', (req, res) => {
+  if (!Array.isArray(req.body)) return res.status(400).json({ error: 'expected array' });
+  try { writeJsonSafe(LOGS_PATH, req.body); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 function makeId() {
   return String(Math.floor(100000 + Math.random() * 900000));
