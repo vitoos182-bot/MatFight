@@ -28,6 +28,18 @@
     return (z[0] === 'Г' && z[1] === 'Н' && z[2] === 'Г' && z[3] === 'Н') || (z[0] === 'Н' && z[1] === 'Г' && z[2] === 'Н' && z[3] === 'Г');
   }
 
+  function isGorka(z) {
+    if (z.length < 5) return false;
+    const w = z.slice(-5);
+    return w[0] === 'Н' && w[1] === 'К' && w[2] === 'Г' && w[3] === 'К' && w[4] === 'Н';
+  }
+
+  function isVCombo(z) {
+    if (z.length < 5) return false;
+    const w = z.slice(-5);
+    return w[0] === 'Г' && w[1] === 'К' && w[2] === 'Н' && w[3] === 'К' && w[4] === 'Г';
+  }
+
   function isIdealLestenka(z) {
     if (z.length < 5) return false;
     const w = z.slice(-5);
@@ -57,23 +69,30 @@
   //   totalBonus — полная награда комбо,
   //   bonus      — сколько нужно начислить именно в этот слот (каскад:
   //                Тройка поглощает Двойку, Четвёрка поглощает Тройку,
-  //                Молот включает две Двойки, Идеальная Лесенка поглощает Лесенку).
+  //                Молот включает две Двойки, Идеальная Лесенка поглощает Лесенку,
+  //                Горка и V-combo тоже поглощают Лесенку).
   function checkCombo(zones) {
     const n = zones.length;
+    if (n >= 5 && isGorka(zones)) {
+      return { length: 5, totalBonus: 17, bonus: 14, name: 'Горка', tier: 'epic', icon: '⛰️' };
+    }
+    if (n >= 5 && isVCombo(zones)) {
+      return { length: 5, totalBonus: 17, bonus: 14, name: 'V-combo', tier: 'epic', icon: '🎢' };
+    }
     if (n >= 5 && isIdealLestenka(zones)) {
-      return { length: 5, totalBonus: 15, bonus: 13, damage: 15, name: 'Идеальная Лесенка', tier: 'epic', icon: '👑' };
+      return { length: 5, totalBonus: 16, bonus: 13, name: 'Идеальная Лесенка', tier: 'epic', icon: '✨' };
     }
     if (n >= 4) {
       const z = zones.slice(-4);
-      if (isHammer(z)) return { length: 4, totalBonus: 5, bonus: 4, name: 'Молот', tier: 'epic', icon: '🔨' };
+      if (isHammer(z)) return { length: 4, totalBonus: 4, bonus: 4, name: 'Молот', tier: 'epic', icon: '🔨' };
       if (isQuad(z)) return { length: 4, totalBonus: 6, bonus: 5, name: 'Четверка', tier: 'epic', icon: '🔥' };
       if (isMirror(z)) return { length: 4, totalBonus: 3, bonus: 3, name: 'Зеркало', tier: 'hard', icon: '🪞' };
-      if (isKacheli(z)) return { length: 4, totalBonus: 2, bonus: 2, name: 'Качели', tier: 'main', icon: '🎢' };
+      if (isKacheli(z)) return { length: 4, totalBonus: 2, bonus: 2, name: 'Качели', tier: 'main', icon: '↕️' };
     }
     if (n >= 3) {
       const z = zones.slice(-3);
-      if (isLestenka(z)) return { length: 3, totalBonus: 2, bonus: 2, name: 'Лесенка', tier: 'main', icon: '🪜' };
-      if (isQuad(z)) return { length: 3, totalBonus: 1, bonus: 0, name: 'Тройка', tier: 'main', icon: '🤟' };
+      if (isLestenka(z)) return { length: 3, totalBonus: 3, bonus: 3, name: 'Лесенка', tier: 'main', icon: '🪜' };
+      if (isQuad(z)) return { length: 3, totalBonus: 3, bonus: 2, name: 'Тройка', tier: 'main', icon: '🤟' };
     }
     if (n >= 2) {
       const z = zones.slice(-2);
@@ -159,6 +178,6 @@
 
   return {
     ZONES, SPLITS, MAX_SLOTS, WINS_NEEDED, MAX_ROUNDS, HP_CLASSIC, HP_HARDCORE, INITIATIVE_COST,
-    newStreak, isLestenka, isKacheli, isIdealLestenka, isHammer, isMirror, isQuad, checkPowerBlock, checkCombo, resolvePvPSlot
+    newStreak, isLestenka, isKacheli, isGorka, isVCombo, isIdealLestenka, isHammer, isMirror, isQuad, checkPowerBlock, checkCombo, resolvePvPSlot
   };
 });
