@@ -55,7 +55,7 @@
   function checkCombo(zones) {
     const n = zones.length;
     if (n >= 5 && isIdealLestenka(zones)) {
-      return { length: 5, totalBonus: 15, bonus: 13, name: 'Идеальная Лесенка', tier: 'epic', icon: '👑' };
+      return { length: 5, totalBonus: 15, bonus: 13, damage: 15, name: 'Идеальная Лесенка', tier: 'epic', icon: '👑' };
     }
     if (n >= 4) {
       const z = zones.slice(-4);
@@ -122,6 +122,8 @@
       state.playerHP = Math.max(0, state.playerHP - damage);
       if (state.currentPhase) state.currentPhase.aiDamageDealt = (state.currentPhase.aiDamageDealt || 0) + damage;
     }
+
+    state.showCatMouse = state.mode === 'hardcore' && !blocked && streak.length >= 7;
 
     const comboMeta = combo ? { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus } : null;
     const entry = {

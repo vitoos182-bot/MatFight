@@ -34,6 +34,7 @@
       <div class="name" id="nameP2">🤖 AI</div>
       <div class="hp-bar"><div class="hp-fill" id="aiHpFill" style="width:100%"></div><div class="hp-text" id="aiHpText">100 / 100</div></div>
     </div>
+    <div id="catMouse" class="cat-mouse-effect" style="display: none;">🐱🐭</div>
   </div>
   <div id="powerBars" style="display:none; gap:10px; padding:8px; background:#16213e; border-radius:8px;">
     <div style="flex:1">
@@ -90,10 +91,13 @@
       <div id="comboStats" style="margin-top:6px"></div>
     </details>
     <div class="ai-stats" id="aiStats">Загрузка...</div>
-    <div class="actions">
-      <button class="btn-export" onclick="exportLogs()">📥 Скачать логи</button>
-      <button class="btn-sheet" onclick="openCheatsheet()" style="display:none">📋 Шпаргалка</button>
-      <button class="btn-reset" onclick="resetAIMemory()">🔄 Сброс памяти AI</button>
+  </div>
+  <div class="footer-menu">
+    <button class="btn-menu-toggle" onclick="toggleMenu()">☰ Меню</button>
+    <div class="menu-content" id="menuContent" style="display: none;">
+      <button onclick="exportLogs()">📥 Скачать логи</button>
+      <button onclick="resetAIMemory()">🔄 Сброс памяти AI</button>
+      <button onclick="openCheatsheet()">📋 Шпаргалка</button>
     </div>
   </div>
 </div>

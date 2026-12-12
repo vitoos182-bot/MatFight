@@ -18,7 +18,7 @@ const Rules = (typeof window !== 'undefined' && window.Rules) ? window.Rules : {
 const ZONES = Rules.ZONES;
 const SPLITS = Rules.SPLITS;
 const MAX_SLOTS = Rules.MAX_SLOTS;
-const MAX_STRIKE_SLOTS = 10;
+const MAX_STRIKE_SLOTS = 7;
 const WINS_NEEDED = Rules.WINS_NEEDED;
 const MAX_ROUNDS = Rules.MAX_ROUNDS;
 const HP_CLASSIC = Rules.HP_CLASSIC;
@@ -120,6 +120,7 @@ function initGame() {
     comboStats: {},
     playerCombos: {},
     aiCombos: {},
+    showCatMouse: false,
     playerPower: 0,
     aiPower: 0,
     powerUnchained: false,
@@ -256,6 +257,7 @@ function startPhase(p) {
   game.awaitingNextRound = false;
   game.awaitingSplitSelect = false;
   game.phaseLog = [];
+  game.showCatMouse = false;
 
   if (game.opponent === 'pvp') {
     pvpState = { turn: 'attack', attacker: (p === 1 ? 'p1' : 'p2'), currentAttack: null };
@@ -403,6 +405,7 @@ function resolveSlot(attack, defense, playerIsAttacker, aiReasoning, aiProbs, ai
   };
   game.phaseLog.push(entry);
   if (game.currentPhase) game.currentPhase.slots.push(entry);
+  game.showCatMouse = game.mode === 'hardcore' && !blocked && streak.length >= 7;
   animateHit(playerIsAttacker);
   return { blocked, damage };
 }
@@ -572,6 +575,8 @@ function powerCheckActivation() {
 function resolvePowerTurn(playerAction, aiAction) {
   const pAtk = playerAction.type === 'attack';
   const aAtk = aiAction.type === 'attack';
+  const pUnchained = game.powerUnchained || game.powerHitsLeft > 0;
+  const aiUnchained = game.aiPowerUnchained || game.aiPowerHitsLeft > 0;
   let pDamage = 0, aDamage = 0, pCombo = '', aCombo = '';
   let pComboMeta = null, aComboMeta = null;
   let pBlocked = false, aBlocked = false;
@@ -581,7 +586,7 @@ function resolvePowerTurn(playerAction, aiAction) {
       const r = powerStrike('player', playerAction.zone, 1);
       pDamage = r.dmg; pCombo = r.comboName; pComboMeta = r.comboMeta;
       if (r.comboPower > 0) powerAddPower('player', r.comboPower);
-    } else if (game.powerHitsLeft <= 0 && powerCovered(aiAction.zone).includes(playerAction.zone)) {
+    } else if (!pUnchained && powerCovered(aiAction.zone).includes(playerAction.zone)) {
       pBlocked = true;
       // блок не даёт мощи
       game.playerStreak = newStreak();
@@ -593,9 +598,8 @@ function resolvePowerTurn(playerAction, aiAction) {
   }
 
   if (aAtk) {
-    const aiUnchained = game.aiPowerHitsLeft > 0;
     if (!pAtk && !aiUnchained) {
-      if (game.aiPowerHitsLeft <= 0 && powerCovered(playerAction.zone).includes(aiAction.zone)) {
+      if (powerCovered(playerAction.zone).includes(aiAction.zone)) {
         aBlocked = true;
         // блок не даёт мощи
         game.aiStreak = newStreak();
@@ -605,12 +609,12 @@ function resolvePowerTurn(playerAction, aiAction) {
         if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
       }
     } else {
-      const mult = aiUnchained ? 1.5 : 1;
+      const mult = game.aiPowerHitsLeft > 0 ? 1.5 : 1;
       const r = powerStrike('ai', aiAction.zone, mult);
       aDamage = r.dmg; aCombo = r.comboName; aComboMeta = r.comboMeta;
       if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
     }
-    if (aiUnchained) {
+    if (game.aiPowerHitsLeft > 0) {
       game.aiPowerHitsLeft--;
       if (game.aiPowerHitsLeft <= 0) { game.aiPowerUnchained = false; game.aiPower = 0; }
     }
@@ -1171,6 +1175,7 @@ function renderFromState(state) {
   game.playerCombos = normalizeComboCounts(state.playerCombos);
   game.aiCombos = normalizeComboCounts(state.aiCombos);
   game.powerWaitingSide = state.powerWaitingSide || null;
+  game.showCatMouse = state.mode === 'hardcore' && !!state.showCatMouse;
 
   const role = window.net && window.net.role;
   document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
@@ -1178,15 +1183,22 @@ function renderFromState(state) {
   window.netState = state;
   updateFighterWaiting(state);
 
-  updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader();
+  updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader(); updateCatMouse();
   const logEl = document.getElementById('log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function updateCatMouse() {
+  const el = document.getElementById('catMouse');
+  if (!el) return;
+  const show = !!game && game.mode === 'hardcore' && game.showCatMouse === true;
+  el.style.display = show ? 'block' : 'none';
 }
 
 function render() {
   if (game && game.online && window.netState) { renderFromState(window.netState); return; }
   updateFighterWaiting(null);
-  updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader();
+  updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader(); updateCatMouse();
   const logEl = document.getElementById('log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }
@@ -1687,6 +1699,12 @@ function renderComboStats() {
     }
   }
   el.innerHTML = html;
+}
+
+function toggleMenu() {
+  const menu = document.getElementById('menuContent');
+  if (!menu) return;
+  menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
 }
 
 async function exportLogs() {

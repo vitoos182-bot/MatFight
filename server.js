@@ -104,6 +104,7 @@ function createGameState(mode) {
     comboStats: {},
     playerCombos: {},
     aiCombos: {},
+    showCatMouse: false,
   };
 }
 
@@ -120,6 +121,7 @@ function startPhase(state, phase, attacker) {
   state.awaitingNextRound = false;
   state.phaseLog = [];
   state.pvpState = { turn: 'attack', attacker, currentAttack: null };
+  state.showCatMouse = false;
   state.currentPhase = {
     number: phase,
     playerRole: phase === 1 ? 'attacker' : 'defender',
@@ -252,6 +254,7 @@ function applyAction(room, role, action) {
     state.comboStats = {};
     state.playerCombos = {};
     state.aiCombos = {};
+    state.showCatMouse = false;
     state.slot = 1;
     state.pvpSplitUsed = { p1: false, p2: false };
     if (who === 'p1') { state.playerHP -= Rules.INITIATIVE_COST; state.attacker = 'p1'; }
