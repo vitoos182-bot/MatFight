@@ -12,6 +12,11 @@ const Rules = (typeof window !== 'undefined' && window.Rules) ? window.Rules : {
   newStreak: function(){ return { zones: [], length: 0, totalDamage: 0 }; },
   isLestenka: function(z){ return (z[0]==='Г'&&z[1]==='К'&&z[2]==='Н') || (z[0]==='Н'&&z[1]==='К'&&z[2]==='Г'); },
   isKacheli: function(z){ return (z[0]==='Г'&&z[1]==='Н'&&z[2]==='Г'&&z[3]==='Н') || (z[0]==='Н'&&z[1]==='Г'&&z[2]==='Н'&&z[3]==='Г'); },
+  checkPowerBlock: function(attack, defense, unchained) {
+    if (unchained) return false;
+    const covered = defense && defense.length === 2 ? this.SPLITS[defense] : [defense];
+    return covered.includes(attack);
+  },
   checkCombo: function(){ return null; },
   resolvePvPSlot: function(){ throw new Error('Rules missing'); }
 };
@@ -577,18 +582,14 @@ function resolvePowerTurn(playerAction, aiAction) {
   const aAtk = aiAction.type === 'attack';
   const pUnchained = game.powerUnchained || game.powerHitsLeft > 0;
   const aiUnchained = game.aiPowerUnchained || game.aiPowerHitsLeft > 0;
+  const aiMult = game.aiPowerHitsLeft > 0 ? 1.5 : 1;
   let pDamage = 0, aDamage = 0, pCombo = '', aCombo = '';
   let pComboMeta = null, aComboMeta = null;
   let pBlocked = false, aBlocked = false;
 
   if (pAtk) {
-    if (aAtk) {
-      const r = powerStrike('player', playerAction.zone, 1);
-      pDamage = r.dmg; pCombo = r.comboName; pComboMeta = r.comboMeta;
-      if (r.comboPower > 0) powerAddPower('player', r.comboPower);
-    } else if (!pUnchained && powerCovered(aiAction.zone).includes(playerAction.zone)) {
+    if (!aAtk && Rules.checkPowerBlock(playerAction.zone, aiAction.zone, pUnchained)) {
       pBlocked = true;
-      // блок не даёт мощи
       game.playerStreak = newStreak();
     } else {
       const r = powerStrike('player', playerAction.zone, 1);
@@ -598,19 +599,11 @@ function resolvePowerTurn(playerAction, aiAction) {
   }
 
   if (aAtk) {
-    if (!pAtk && !aiUnchained) {
-      if (powerCovered(playerAction.zone).includes(aiAction.zone)) {
-        aBlocked = true;
-        // блок не даёт мощи
-        game.aiStreak = newStreak();
-      } else {
-        const r = powerStrike('ai', aiAction.zone, 1);
-        aDamage = r.dmg; aCombo = r.comboName; aComboMeta = r.comboMeta;
-        if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
-      }
+    if (!pAtk && Rules.checkPowerBlock(aiAction.zone, playerAction.zone, aiUnchained)) {
+      aBlocked = true;
+      game.aiStreak = newStreak();
     } else {
-      const mult = game.aiPowerHitsLeft > 0 ? 1.5 : 1;
-      const r = powerStrike('ai', aiAction.zone, mult);
+      const r = powerStrike('ai', aiAction.zone, aiMult);
       aDamage = r.dmg; aCombo = r.comboName; aComboMeta = r.comboMeta;
       if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
     }

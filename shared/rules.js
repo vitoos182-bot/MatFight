@@ -47,6 +47,12 @@
     return z.every(x => x === z[0]);
   }
 
+  function checkPowerBlock(attackZone, defenseZone, isUnchained) {
+    if (isUnchained) return false;
+    const covered = defenseZone && defenseZone.length === 2 ? SPLITS[defenseZone] : [defenseZone];
+    return covered.includes(attackZone);
+  }
+
   // Комбо отдаёт два значения бонуса:
   //   totalBonus — полная награда комбо,
   //   bonus      — сколько нужно начислить именно в этот слот (каскад:
@@ -153,6 +159,6 @@
 
   return {
     ZONES, SPLITS, MAX_SLOTS, WINS_NEEDED, MAX_ROUNDS, HP_CLASSIC, HP_HARDCORE, INITIATIVE_COST,
-    newStreak, isLestenka, isKacheli, isIdealLestenka, isHammer, isMirror, isQuad, checkCombo, resolvePvPSlot
+    newStreak, isLestenka, isKacheli, isIdealLestenka, isHammer, isMirror, isQuad, checkPowerBlock, checkCombo, resolvePvPSlot
   };
 });
