@@ -388,11 +388,9 @@ function resolveSlot(attack, defense, playerIsAttacker, aiReasoning, aiProbs, ai
   if (playerIsAttacker) {
     game.aiHP = Math.max(0, game.aiHP - damage);
     if (game.currentPhase) game.currentPhase.playerDamageDealt += damage;
-    if (damage > 0) showDamage('ai', damage);
   } else {
     game.playerHP = Math.max(0, game.playerHP - damage);
     if (game.currentPhase) game.currentPhase.aiDamageDealt += damage;
-    if (damage > 0) showDamage('player', damage);
   }
 
   const comboMeta = combo ? { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus } : null;
@@ -425,27 +423,6 @@ function animateHit(playerIsAttacker) {
   atk.classList.add('attacking');
   setTimeout(() => def.classList.add('hit'), 150);
   setTimeout(() => { atk.classList.remove('attacking'); def.classList.remove('hit'); }, 600);
-}
-
-function showDamage(target, amount) {
-  if (!amount || amount <= 0) return;
-  const el = document.getElementById(target === 'player' ? 'playerFighter' : 'aiFighter');
-  if (!el) return;
-  const d = document.createElement('div');
-  d.className = `damage-float ${target === 'player' ? 'damage-float-right' : 'damage-float-left'}`;
-  const offsetX = (Math.random() - 0.5) * 24;
-  d.style.left = `calc(50% + ${offsetX}px)`;
-  d.style.setProperty('--dx', '-50%');
-  d.style.top = '40px';
-  d.textContent = `-${amount}`;
-  el.appendChild(d);
-  setTimeout(() => {
-    d.remove();
-  }, 1300);
-
-  el.classList.add('damaged');
-  clearTimeout(el._damageColorTimer);
-  el._damageColorTimer = setTimeout(() => { el.classList.remove('damaged'); }, 100);
 }
 
 function showTurnSwitch(direction = 'cw') {
@@ -489,11 +466,6 @@ function resolvePvPSlot(attack, defense, attacker, defender) {
       if (game.comboStats && game.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { ...game.comboStats[comboKey] };
       brain.save();
     }
-  }
-  if (attacker === 'p1') {
-    if (result.damage > 0) showDamage('ai', result.damage);
-  } else {
-    if (result.damage > 0) showDamage('player', result.damage);
   }
   return { blocked: result.blocked, damage: result.damage };
 }
@@ -551,10 +523,8 @@ function powerStrike(side, zone, multiplier) {
   streak.totalDamage += dmg;
   if (side === 'player') {
     game.aiHP = Math.max(0, game.aiHP - dmg);
-    showDamage('ai', dmg);
   } else {
     game.playerHP = Math.max(0, game.playerHP - dmg);
-    showDamage('player', dmg);
   }
   return { dmg, comboName, comboPower, base, comboMeta };
 }
