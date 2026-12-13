@@ -1281,27 +1281,22 @@ function renderStrikes() {
   const pSlice = playerStrikes.slice(-MAX_STRIKE_SLOTS);
   const aSlice = aiStrikes.slice(-MAX_STRIKE_SLOTS);
 
-  // Определяем плашки последнего завершённого комбо (рамка — для всех комбо,
-  // значок — только если он задан для этого типа комбо).
-  const comboPositions = (slice) => {
-    const out = {};
-    let lastAtk = -1;
-    for (let i = slice.length - 1; i >= 0; i--) {
-      if (!slice[i].isDefense) { lastAtk = i; break; }
+  // Определяем последнее комбо текущей серии по правилам (Rules.checkCombo).
+  // Рамка ложится на последние N атакующих плашек (N = длина комбо); защита,
+  // стоящая между атаками комбо, в рамку не попадает.
+  const comboInfo = (slice, streak) => {
+    const zones = streak && Array.isArray(streak.zones) ? streak.zones : [];
+    const combo = zones.length >= 2 ? checkCombo(zones) : null;
+    const set = new Set();
+    if (combo && combo.length) {
+      const atkIdxs = [];
+      for (let i = 0; i < slice.length; i++) if (!slice[i].isDefense) atkIdxs.push(i);
+      atkIdxs.slice(-combo.length).forEach(i => set.add(i));
     }
-    if (lastAtk < 0) return out;
-    const meta = slice[lastAtk].comboMeta;
-    if (!meta) return out;
-    const idxs = [];
-    for (let i = lastAtk; i >= 0 && idxs.length < meta.length; i--) {
-      if (!slice[i].isDefense) idxs.push(i);
-    }
-    idxs.reverse();
-    idxs.forEach((idx, pos) => { out[idx] = { pos, total: idxs.length, meta }; });
-    return out;
+    return { set, combo };
   };
-  const pCombo = comboPositions(pSlice);
-  const aCombo = comboPositions(aSlice);
+  const pCombo = comboInfo(pSlice, game.playerStreak);
+  const aCombo = comboInfo(aSlice, game.aiStreak);
 
   const makeStrike = (item, animate, sizeClass) => {
     const defClass = item.isDefense ? ' defense-action' : '';
@@ -1326,33 +1321,34 @@ function renderStrikes() {
     return t;
   };
 
-  // Объединяем плашки последнего комбо в один блок с общей рамкой и иконкой.
-  const renderSide = (parent, slice, combo) => {
-    const idxs = Object.keys(combo).map(Number).sort((a, b) => a - b);
-    const firstCombo = idxs.length ? idxs[0] : -1;
-    const lastCombo = idxs.length ? idxs[idxs.length - 1] : -1;
+  // Оборачиваем последние N плашек комбо в общую рамку. Непрерывные участки
+  // объединяем в один блок, защита между атаками комбо в рамку не попадает.
+  const renderSide = (parent, slice, info) => {
+    const comboSet = info.set;
+    const iconText = info.combo ? (COMBO_ICONS[info.combo.name] || info.combo.icon) : null;
     let block = null;
+    let iconPlaced = false;
     for (let i = 0; i < slice.length; i++) {
-      const animate = i === slice.length - 1 && !!slice[i].unchained;
       const isLast = i === slice.length - 1;
+      const animate = isLast && !!slice[i].unchained;
       const node = makeStrike(slice[i], animate, isLast ? '' : 'strike-small');
-      if (isLast && !combo[i]) node.classList.add('strike-latest');
-      if (i === firstCombo) {
-        block = document.createElement('div');
-        block.className = 'combo-block';
-        const meta = combo[i] && combo[i].meta;
-        const iconText = meta ? (COMBO_ICONS[meta.name] || meta.icon) : null;
-        if (iconText) {
-          const icon = document.createElement('span');
-          icon.className = 'combo-icon';
-          icon.textContent = iconText;
-          block.appendChild(icon);
+      if (comboSet.has(i)) {
+        if (!block) {
+          block = document.createElement('div');
+          block.className = 'combo-block';
+          parent.appendChild(block);
+          if (iconText && !iconPlaced) {
+            const icon = document.createElement('span');
+            icon.className = 'combo-icon';
+            icon.textContent = iconText;
+            block.appendChild(icon);
+            iconPlaced = true;
+          }
         }
-        parent.appendChild(block);
-      }
-      if (block && i >= firstCombo && i <= lastCombo) {
         block.appendChild(node);
       } else {
+        block = null;
+        if (isLast) node.classList.add('strike-latest');
         parent.appendChild(node);
       }
     }
