@@ -1189,7 +1189,7 @@ function updateCatMouse() {
   const el = document.getElementById('catMouse');
   if (!el) return;
   const show = !!game && game.mode === 'hardcore' && game.showCatMouse === true;
-  el.style.display = show ? 'block' : 'none';
+  el.classList.toggle('hidden', !show);
 }
 
 function render() {
