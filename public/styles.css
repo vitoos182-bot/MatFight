@@ -26,12 +26,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .fighter.fighter-waiting svg{transform:scaleY(.9) translateY(5px);transition:transform .3s ease-in-out}
 .fighter.damaged svg *{stroke:#ff3b30 !important}
 .fighter.damaged svg circle{fill:none !important}
-.combo-badges-left{position:absolute;left:-15px;right:auto;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;padding:5px}
-.combo-badges-right{position:absolute;right:-15px;left:auto;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;padding:5px}
-.combo-badges{font-size:16px;line-height:1;z-index:10;pointer-events:none}
+.combo-badges-left{left:2px;right:auto}
+.combo-badges-right{right:2px;left:auto}
+.combo-badges{position:absolute;top:52%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(3,auto);grid-auto-rows:auto;gap:2px 4px;padding:0;font-size:16px;line-height:1;z-index:1;pointer-events:none;width:max-content}
 .combo-badges span{font-size:16px;line-height:1}
 .combo-badge{display:inline-flex;align-items:center;gap:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .combo-count{font-size:10px;font-weight:bold}
+.fighter svg,.fighter .strikes,.fighter .name,.fighter .hp-bar{position:relative;z-index:2}
 .fighter .name{font-size:12px;color:#aaa}
 .hp-bar{width:130px;height:16px;background:#333;border-radius:8px;overflow:hidden;position:relative}
 .hp-fill{height:100%;background:linear-gradient(90deg,#e74c3c,#f39c12);transition:width 1s cubic-bezier(.42,0,.58,1)}
@@ -95,6 +96,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .btn-menu-toggle{background:#2c3e50;padding:10px 16px;font-size:14px;width:100%}
 .btn-menu-toggle:hover{background:#34495e}
 .menu-content{display:flex;flex-direction:column;gap:8px;padding:8px;background:#16213e;border-radius:8px}
+.menu-content.hidden{display:none}
 .menu-content button{width:100%;padding:10px 14px;font-size:13px;background:#34495e}
 .menu-content button:hover{background:#3d566e}
 .btn-newmatch{background:#16a085;padding:12px 24px;font-size:14px;margin:6px}
@@ -290,6 +292,13 @@ button:disabled{opacity:.35;cursor:not-allowed}
     gap: 2px;
     min-height: 32px;
   }
+  .combo-badges,
+  .combo-badges span {
+    font-size: 14px;
+  }
+  .combo-badges {
+    gap: 1px 3px;
+  }
   .strike,
   .strike-stack .strike {
     width: 24px;
@@ -350,3 +359,24 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .log-details:not([open]) .log-compact { display:block; }
 /* reason-2 не показываем (экономим место) */
 .log .reason-2 { display:none; }
+
+/* ===== Лента ударов: первые 6 плашек меньше, последняя — крупная и с обводкой ===== */
+.strike.strike-small,
+.strike-stack.strike-small .strike {
+  width: 21px;
+  height: 25px;
+  font-size: 12.5px;
+}
+.strike.strike-latest {
+  position: relative;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 6px rgba(255,255,255,.65);
+  z-index: 3;
+}
+.strike-stack.strike-latest {
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  padding: 1px;
+  box-shadow: 0 0 6px rgba(255,255,255,.65);
+  z-index: 3;
+}

@@ -1210,7 +1210,7 @@ function renderHeader() {
   if (game.awaitingOpponentSelect) { hl.textContent = game.mode === 'classic' ? 'Классика' : (game.mode === 'power' ? 'Power' : 'Хардкор'); hc.textContent = 'Выбор противника'; hr.textContent = ''; return; }
   if (game.awaitingInitiative) { hl.textContent = 'Хардкор'; hc.textContent = 'Инициатива'; hr.textContent = 'HP 200'; return; }
   if (game.mode === 'power') {
-    hl.textContent = 'Power';
+    hl.textContent = game.opponent === 'net' ? '🌐 Сеть • Power' : 'Power';
     hc.textContent = `HP ${game.playerHP} — ${game.aiHP}`;
     hr.textContent = game.powerPlayerTurn ? '⚔ Твой ход' : '🛡 Ход AI';
     const pbEl = document.getElementById('powerBars');
@@ -1224,7 +1224,8 @@ function renderHeader() {
     return;
   }
   if ((game.opponent === 'pvp' || game.opponent === 'net') && pvpState) {
-    hl.textContent = game.opponent === 'net' ? `🌐 Сеть ${window.net.roomId || ''}` : 'ПвП';
+    const modeLabel = game.mode === 'classic' ? 'Классика' : (game.mode === 'power' ? 'Power' : 'Хардкор');
+    hl.textContent = game.opponent === 'net' ? `🌐 Сеть • ${modeLabel}` : 'ПвП';
     hc.textContent = game.mode === 'hardcore'
       ? `HP ${game.playerHP} — ${game.aiHP}`
       : `Матч: ${game.matchScore.player} — ${game.matchScore.ai}`;
@@ -1302,23 +1303,24 @@ function renderStrikes() {
   const pCombo = comboPositions(pSlice);
   const aCombo = comboPositions(aSlice);
 
-  const makeStrike = (item, animate) => {
+  const makeStrike = (item, animate, sizeClass) => {
     const defClass = item.isDefense ? ' defense-action' : '';
     const animClass = animate ? ' unchained-hit' : '';
+    const size = sizeClass ? ` ${sizeClass}` : '';
     if (item.raw.length === 2) {
       const wrap = document.createElement('div');
-      wrap.className = 'strike-stack';
+      wrap.className = 'strike-stack' + size;
       wrap.title = 'Сплит: ' + item.raw.split('').map(ch => map[ch][1]).join(' + ');
       for (const ch of item.raw) {
         const t = document.createElement('span');
-        t.className = `strike strike-${map[ch][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}`;
+        t.className = `strike strike-${map[ch][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}${size}`;
         t.textContent = ch;
         wrap.appendChild(t);
       }
       return wrap;
     }
     const t = document.createElement('span');
-    t.className = `strike strike-${map[item.raw][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}`;
+    t.className = `strike strike-${map[item.raw][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}${size}`;
     t.textContent = item.raw;
     t.title = map[item.raw][1];
     return t;
@@ -1332,7 +1334,9 @@ function renderStrikes() {
     let block = null;
     for (let i = 0; i < slice.length; i++) {
       const animate = i === slice.length - 1 && !!slice[i].unchained;
-      const node = makeStrike(slice[i], animate);
+      const isLast = i === slice.length - 1;
+      const node = makeStrike(slice[i], animate, isLast ? '' : 'strike-small');
+      if (isLast && !combo[i]) node.classList.add('strike-latest');
       if (i === firstCombo) {
         block = document.createElement('div');
         block.className = 'combo-block';
@@ -1388,7 +1392,7 @@ function renderComboBadges() {
       }
       el.appendChild(badge);
     }
-    el.style.display = shown.length ? 'flex' : 'none';
+    el.style.display = shown.length ? 'grid' : 'none';
   }
 }
 
@@ -1701,7 +1705,7 @@ function renderComboStats() {
 function toggleMenu() {
   const menu = document.getElementById('menuContent');
   if (!menu) return;
-  menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
+  menu.classList.toggle('hidden');
 }
 
 async function exportLogs() {
