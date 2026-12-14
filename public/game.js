@@ -43,7 +43,7 @@ const COMBO_ICONS = {
   'V-combo': '🎢',
 };
 const COMBO_BADGE_ORDER = ['Горка', 'V-combo', 'Идеальная Лесенка', 'Четверка', 'Молот', 'Зеркало', 'Качели', 'Лесенка', 'Тройка', 'Двойка'];
-const MAX_COMBO_BADGES = 6;
+const MAX_COMBO_BADGES = 9;
 const HARD_ANIM_MS = 350;
 
 let sessionLogs = [];
@@ -1358,6 +1358,7 @@ function renderComboBadges() {
       }
       el.appendChild(badge);
     }
+    el.classList.toggle('combo-badges-dense', shown.length > 6);
     el.style.display = shown.length ? 'grid' : 'none';
   }
 }

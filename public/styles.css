@@ -25,12 +25,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .fighter.fighter-waiting svg .fighter-legs-straight{opacity:0}
 .fighter.fighter-waiting svg .fighter-legs-bent{opacity:1}
 .fighter.fighter-waiting svg{transform:scaleY(.9) translateY(5px);transition:transform .3s ease-in-out}
-.combo-badges-left{right:calc(50% + 53.5px);left:auto}
-.combo-badges-right{left:calc(50% + 53.5px);right:auto}
-.combo-badges{position:absolute;top:50%;transform:translateY(-50%);display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,auto);grid-template-rows:repeat(3,auto);gap:5px 4px;padding:0;font-size:16px;line-height:1;z-index:1;pointer-events:none;width:max-content}
+.combo-badges-left{right:calc(50% + 58px);left:auto}
+.combo-badges-right{left:calc(50% + 58px);right:auto}
+.combo-badges{position:absolute;top:50%;transform:translateY(-50%);display:grid;grid-auto-flow:column;grid-template-columns:repeat(3,auto);grid-template-rows:repeat(3,auto);gap:5px 4px;padding:0;font-size:16px;line-height:1;z-index:1;pointer-events:none;width:max-content}
 .combo-badges span{font-size:16px;line-height:1}
 .combo-badge{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));line-height:1}
 .combo-count{font-size:10px;font-weight:bold;line-height:1}
+.combo-badges.combo-badges-dense,
+.combo-badges.combo-badges-dense span{font-size:14px}
+.combo-badges.combo-badges-dense{gap:4px 3px}
+.combo-badges.combo-badges-dense .combo-count{font-size:9px}
 .fighter svg,.fighter .strikes,.fighter .name,.fighter .hp-bar{position:relative;z-index:2}
 .fighter .name{font-size:12px;color:#aaa}
 .hp-bar{width:130px;height:16px;background:#333;border-radius:8px;overflow:hidden;position:relative}
@@ -295,14 +299,18 @@ button:disabled{opacity:.35;cursor:not-allowed}
     gap: 4px 3px;
   }
   .combo-badges-left {
-    right: calc(50% + 46px);
+    right: calc(50% + 44px);
   }
   .combo-badges-right {
-    left: calc(50% + 46px);
+    left: calc(50% + 44px);
   }
   .combo-count {
     font-size: 9px;
   }
+  .combo-badges.combo-badges-dense,
+  .combo-badges.combo-badges-dense span{font-size:12px}
+  .combo-badges.combo-badges-dense{gap:3px 2px}
+  .combo-badges.combo-badges-dense .combo-count{font-size:8px}
   .strike,
   .strike-stack .strike {
     width: 24px;
@@ -339,14 +347,18 @@ button:disabled{opacity:.35;cursor:not-allowed}
     gap: 3px 2px;
   }
   .combo-badges-left {
-    right: calc(50% + 42px);
+    right: calc(50% + 40px);
   }
   .combo-badges-right {
-    left: calc(50% + 42px);
+    left: calc(50% + 40px);
   }
   .combo-count {
     font-size: 8px;
   }
+  .combo-badges.combo-badges-dense,
+  .combo-badges.combo-badges-dense span{font-size:11px}
+  .combo-badges.combo-badges-dense{gap:2px 2px}
+  .combo-badges.combo-badges-dense .combo-count{font-size:7px}
 }
 
 /* Telegram safe area (вырез, жесты) */
