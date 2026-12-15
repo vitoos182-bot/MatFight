@@ -1177,8 +1177,8 @@ function renderHeader() {
   const pb = document.getElementById('powerBars');
   if (pb) pb.style.display = 'none';
   if (game.awaitingModeSelect) { hl.textContent = 'Выбор режима'; hc.textContent = '🥊'; hr.textContent = ''; return; }
-  if (game.awaitingOpponentSelect) { hl.textContent = game.mode === 'classic' ? 'Классика' : (game.mode === 'power' ? 'Power' : 'Хардкор'); hc.textContent = 'Выбор противника'; hr.textContent = ''; return; }
-  if (game.awaitingInitiative) { hl.textContent = 'Хардкор'; hc.textContent = 'Инициатива'; hr.textContent = 'HP 200'; return; }
+  if (game.awaitingOpponentSelect) { hl.textContent = game.mode === 'classic' ? 'Slot 7' : (game.mode === 'power' ? 'Power' : 'InitBreaker'); hc.textContent = 'Выбор противника'; hr.textContent = ''; return; }
+  if (game.awaitingInitiative) { hl.textContent = 'InitBreaker'; hc.textContent = 'Инициатива'; hr.textContent = 'HP 200'; return; }
   if (game.mode === 'power') {
     hl.textContent = game.opponent === 'net' ? '🌐 Сеть • Power' : 'Power';
     hc.textContent = `HP ${game.playerHP} — ${game.aiHP}`;
@@ -1194,7 +1194,7 @@ function renderHeader() {
     return;
   }
   if ((game.opponent === 'pvp' || game.opponent === 'net') && pvpState) {
-    const modeLabel = game.mode === 'classic' ? 'Классика' : (game.mode === 'power' ? 'Power' : 'Хардкор');
+    const modeLabel = game.mode === 'classic' ? 'Slot 7' : (game.mode === 'power' ? 'Power' : 'InitBreaker');
     hl.textContent = game.opponent === 'net' ? `🌐 Сеть • ${modeLabel}` : 'ПвП';
     hc.textContent = game.mode === 'hardcore'
       ? `HP ${game.playerHP} — ${game.aiHP}`
@@ -1213,7 +1213,7 @@ function renderHeader() {
     hc.textContent = `Матч: ${game.matchScore.player} — ${game.matchScore.ai}`;
     hr.textContent = `Слот ${Math.min(game.slot, MAX_SLOTS)}/7`;
   } else if (game.mode === 'hardcore') {
-    hl.textContent = 'Хардкор';
+    hl.textContent = 'InitBreaker';
     hc.textContent = `HP ${game.playerHP} — ${game.aiHP}`;
     hr.textContent = game.attacker === 'player' ? '⚔ Твой ход' : '🛡 Защита';
   } else {
@@ -1436,13 +1436,13 @@ function renderControls() {
   const c = document.getElementById('controls');
   if (game.awaitingModeSelect) {
     c.innerHTML = `<div class="prompt">Выбери правила</div>
-      <button class="btn-mode" onclick="chooseRules('classic')">⚔️ Классика<br><small style="font-size:12px;font-weight:normal">100 HP · 7 слотов</small></button>
-      <button class="btn-mode hardcore" onclick="chooseRules('hardcore')">💀 Хардкор<br><small style="font-size:12px;font-weight:normal">200 HP · атака до блока</small></button>
+      <button class="btn-mode" onclick="chooseRules('classic')">⚔️ Slot 7<br><small style="font-size:12px;font-weight:normal">100 HP · 7 слотов</small></button>
+      <button class="btn-mode hardcore" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small style="font-size:12px;font-weight:normal">200 HP · атака до блока</small></button>
       <button class="btn-mode power" onclick="chooseRules('power')">⚡ Power<br><small style="font-size:12px;font-weight:normal">300 HP · Мощь · Свободный бой</small></button>`;
     return;
   }
   if (game.awaitingOpponentSelect) {
-    const rulesLabel = game.mode === 'classic' ? 'Классика' : (game.mode === 'power' ? 'Power' : 'Хардкор');
+    const rulesLabel = game.mode === 'classic' ? 'Slot 7' : (game.mode === 'power' ? 'Power' : 'InitBreaker');
     const pvpBtn = game.mode === 'power'
       ? ''
       : `<button class="btn-mode pvp" onclick="startMode('pvp')">👥 Против Человека (1 комп)</button>`;

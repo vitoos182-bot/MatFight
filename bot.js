@@ -48,7 +48,7 @@ function ensurePlayer(room, userId) {
 }
 
 function fmtRoomStatus(room) {
-  return `Комната ${room.id.toUpperCase()} · ${room.mode === 'hardcore' ? 'Хардкор' : 'Классика'}\nHP: Игрок 1 ${room.hp1} — ${room.hp2} Игрок 2\nСчёт: ${room.matchScore.p1} — ${room.matchScore.p2} (раунд ${room.round})`;
+  return `Комната ${room.id.toUpperCase()} · ${room.mode === 'hardcore' ? 'InitBreaker' : 'Slot 7'}\nHP: Игрок 1 ${room.hp1} — ${room.hp2} Игрок 2\nСчёт: ${room.matchScore.p1} — ${room.matchScore.p2} (раунд ${room.round})`;
 }
 
 function attackKeyboard(roomId) {
@@ -70,8 +70,8 @@ function initiativeKeyboard(roomId) {
 
 function modeKeyboard() {
   return new InlineKeyboard()
-    .text('⚔️ Классика', 'mode:classic').row()
-    .text('💀 Хардкор', 'mode:hardcore');
+    .text('⚔️ Slot 7', 'mode:classic').row()
+    .text('💀 InitBreaker', 'mode:hardcore');
 }
 
 async function safeSend(chatId, text, extra) {
@@ -125,7 +125,7 @@ async function promptTurn(room) {
   scheduleTimeout(room);
   if (room.waitingInitiative) {
     const kb = initiativeKeyboard(room.id);
-    await broadcast(room, `Матч готов (${room.mode === 'hardcore' ? 'Хардкор' : 'Классика'}).\nВыберите, кто начинает (заплатит ${core.INITIATIVE_COST} HP).`, kb, kb);
+    await broadcast(room, `Матч готов (${room.mode === 'hardcore' ? 'InitBreaker' : 'Slot 7'}).\nВыберите, кто начинает (заплатит ${core.INITIATIVE_COST} HP).`, kb, kb);
     return;
   }
   const attackerId = room.attacker === 'p1' ? room.p1Id : room.p2Id;
@@ -267,8 +267,8 @@ bot.command('start', async (ctx) => {
   }
 
   const kb = new InlineKeyboard()
-    .text('Создать матч (Классика)', 'create:classic').row()
-    .text('Создать матч (Хардкор)', 'create:hardcore').row()
+    .text('Создать матч (Slot 7)', 'create:classic').row()
+    .text('Создать матч (InitBreaker)', 'create:hardcore').row()
     .text('Присоединиться (введи код)', 'joininfo');
   await ctx.reply('TriZone PvP.\nСоздай матч или введи код: /start CODE', { reply_markup: kb });
 });
@@ -293,7 +293,7 @@ bot.callbackQuery(/^create:(classic|hardcore)$/, async (ctx) => {
   userRoom[userId] = code;
   const link = roomLink(code);
   const kb = new InlineKeyboard().url('🎮 Играть', link);
-  await ctx.reply(`Комната создана: ${code.toUpperCase()}\nРежим: ${mode === 'hardcore' ? 'Хардкор' : 'Классика'}\nОтправь другу ссылку или код.\nКод для входа: /start ${code}`, { reply_markup: kb });
+  await ctx.reply(`Комната создана: ${code.toUpperCase()}\nРежим: ${mode === 'hardcore' ? 'InitBreaker' : 'Slot 7'}\nОтправь другу ссылку или код.\nКод для входа: /start ${code}`, { reply_markup: kb });
 });
 
 bot.callbackQuery('newmatch', async (ctx) => {
@@ -318,7 +318,7 @@ bot.callbackQuery(/^mode:(classic|hardcore)$/, async (ctx) => {
   userRoom[userId] = code;
   const link = roomLink(code);
   const kb = new InlineKeyboard().url('🎮 Играть', link);
-  await ctx.reply(`Комната создана: ${code.toUpperCase()}\nРежим: ${mode === 'hardcore' ? 'Хардкор' : 'Классика'}\nКод: /start ${code}`, { reply_markup: kb });
+  await ctx.reply(`Комната создана: ${code.toUpperCase()}\nРежим: ${mode === 'hardcore' ? 'InitBreaker' : 'Slot 7'}\nКод: /start ${code}`, { reply_markup: kb });
 });
 
 bot.callbackQuery(/^i:([a-z0-9]{4}):(p1|p2)$/, async (ctx) => {
