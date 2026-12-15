@@ -844,6 +844,26 @@ function setNetStatus(text) {
   const el = document.getElementById('netStatus');
   if (el) el.textContent = text;
 }
+let netBannerTimer = null;
+function hideNetBanner() {
+  const el = document.getElementById('netBanner');
+  if (!el) return;
+  el.classList.add('hidden');
+  el.classList.remove('error');
+  el.textContent = '';
+  if (netBannerTimer) { clearTimeout(netBannerTimer); netBannerTimer = null; }
+}
+function showNetBanner(text, kind) {
+  const el = document.getElementById('netBanner');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('error', kind === 'error');
+  el.classList.remove('hidden');
+  if (netBannerTimer) { clearTimeout(netBannerTimer); netBannerTimer = null; }
+  if (kind !== 'error') {
+    netBannerTimer = setTimeout(() => { hideNetBanner(); }, 5000);
+  }
+}
 async function createNetRoom() {
   try {
     setNetStatus('Создаём комнату...');
@@ -851,19 +871,19 @@ async function createNetRoom() {
     await createRoom(game.mode);
   } catch (e) {
     setNetStatus('Ошибка подключения');
-    alert('Не удалось подключиться к серверу');
+    showNetBanner('Не удалось подключиться к серверу', 'error');
   }
 }
 async function joinNetRoom() {
   const code = (document.getElementById('netRoomCode') || {}).value || '';
-  if (!code.trim()) { alert('Введите код комнаты'); return; }
+  if (!code.trim()) { showNetBanner('Введите код комнаты', 'error'); return; }
   try {
     setNetStatus('Подключаемся...');
     await connectWS();
     await joinRoom(code.trim());
   } catch (e) {
     setNetStatus('Ошибка подключения');
-    alert('Не удалось подключиться к серверу');
+    showNetBanner('Не удалось подключиться к серверу', 'error');
   }
 }
 function startNetGame() {
@@ -1814,20 +1834,31 @@ window.addEventListener('beforeunload', () => {
       if (event === 'created') {
         window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = false; window.net.mode = data.mode;
         setNetStatus(`Комната ${data.roomId} создана. Ждём оппонента...`);
-      } else if (event === 'joined') {
+        showNetBanner(`Комната ${data.roomId} создана. Ждём оппонента...`);
+      } else if (event === 'joined' || event === 'rejoined') {
         window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = true; window.net.mode = data.mode;
-        setNetStatus(`Подключено к комнате ${data.roomId}. Старт...`);
+        setNetStatus(`Подключено к комнате ${data.roomId}.`);
         if (game) game.mode = data.mode;
         startNetGame();
+        hideNetBanner();
       } else if (event === 'opponent_joined') {
         window.net.connected = true; window.net.mode = data.mode;
         setNetStatus(`Оппонент подключился. Комната ${window.net.roomId}.`);
         startNetGame();
-      } else if (event === 'action') {
-        // legacy relay ignored; authoritative state comes via 'state'
+        hideNetBanner();
+      } else if (event === 'opponent_disconnected') {
+        if (window.net) window.net.connected = false;
+        const sec = Math.round((data && data.ttl ? data.ttl : 60000) / 1000);
+        showNetBanner(`Соперник отключился. Ждём ${sec} сек...`, 'error');
+      } else if (event === 'opponent_reconnected') {
+        if (window.net) window.net.connected = true;
+        showNetBanner('Соперник вернулся. Игра продолжается.');
+      } else if (event === 'error') {
+        showNetBanner((data && data.message) || 'Ошибка сети', 'error');
       } else if (event === 'opponent_left' || event === 'room_closed') {
         if (window.net) window.net.connected = false;
         if (game) game.online = false;
+        showNetBanner(event === 'room_closed' ? 'Комната закрыта' : 'Оппонент покинул матч', 'error');
       }
     });
   }
