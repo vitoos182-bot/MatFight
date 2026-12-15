@@ -29,6 +29,22 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
 const rooms = new Map(); // roomId -> room
+const ROOM_TTL_MS = 60_000;
+const pendingCleanup = new Map(); // roomId -> timeout
+
+function cancelCleanup(roomId) {
+  const t = pendingCleanup.get(roomId);
+  if (t) { clearTimeout(t); pendingCleanup.delete(roomId); }
+}
+
+function scheduleCleanup(roomId) {
+  cancelCleanup(roomId);
+  const t = setTimeout(() => {
+    pendingCleanup.delete(roomId);
+    cleanupRoom(roomId, 'timeout');
+  }, ROOM_TTL_MS);
+  pendingCleanup.set(roomId, t);
+}
 
 app.get('/health', (_req, res) => res.status(200).json({
   ok: true, uptime: process.uptime(), rooms: rooms.size, wsClients: wss.clients.size,
@@ -62,6 +78,7 @@ function getRoomByWs(ws) {
 }
 
 function cleanupRoom(roomId, reason) {
+  cancelCleanup(roomId);
   const room = rooms.get(roomId);
   if (!room) return;
   rooms.delete(roomId);
@@ -70,7 +87,7 @@ function cleanupRoom(roomId, reason) {
       safeSend(p, { type: 'room_closed', reason: reason || 'closed' });
       try { p.close(); } catch (_) {}
     }
-    p.roomId = null;
+    if (p) p.roomId = null;
   }
 }
 
@@ -339,6 +356,7 @@ wss.on('connection', (ws) => {
       rooms.set(id, room);
       ws.roomId = id;
       ws.role = 'p1';
+      cancelCleanup(id);
       safeSend(ws, { type: 'created', roomId: id, role: 'p1', mode });
       safeSend(ws, { type: 'state', state: room.gameState });
       return;
@@ -356,10 +374,32 @@ wss.on('connection', (ws) => {
       room.players.push(ws);
       ws.roomId = roomId;
       ws.role = 'p2';
+      cancelCleanup(roomId);
       safeSend(ws, { type: 'joined', roomId, role: 'p2', mode: room.mode });
       safeSend(ws, { type: 'state', state: room.gameState });
       safeSend(room.players[0], { type: 'opponent_joined', roomId, mode: room.mode });
       safeSend(room.players[0], { type: 'state', state: room.gameState });
+      return;
+    }
+
+    if (msg.type === 'rejoin') {
+      const roomId = String(msg.roomId || '').trim();
+      const role = msg.role === 'p2' ? 'p2' : (msg.role === 'p1' ? 'p1' : null);
+      const room = rooms.get(roomId);
+      if (!room || !role) { safeSend(ws, { type: 'error', message: 'Комната для реконнекта не найдена' }); return; }
+      const slot = role === 'p1' ? 0 : 1;
+      const prev = room.players[slot];
+      if (prev && prev !== ws && prev.readyState === 1) {
+        try { prev.close(); } catch (_) {}
+      }
+      room.players[slot] = ws;
+      ws.roomId = roomId;
+      ws.role = role;
+      cancelCleanup(roomId);
+      safeSend(ws, { type: 'rejoined', roomId, role, mode: room.mode });
+      safeSend(ws, { type: 'state', state: room.gameState });
+      const opp = room.players.find(p => p && p !== ws && p.readyState === 1);
+      if (opp) safeSend(opp, { type: 'opponent_reconnected', roomId });
       return;
     }
 
@@ -384,12 +424,13 @@ wss.on('connection', (ws) => {
     if (!roomId) return;
     const room = rooms.get(roomId);
     if (!room) return;
-    const opp = room.players.find(p => p !== ws);
-    rooms.delete(roomId);
-    if (opp && opp.readyState === 1) {
-      safeSend(opp, { type: 'opponent_left', roomId });
-      try { opp.close(); } catch (_) {}
-      opp.roomId = null;
+    const opp = room.players.find(p => p && p !== ws);
+    const oppConnected = !!(opp && opp.readyState === 1);
+    if (oppConnected) {
+      safeSend(opp, { type: 'opponent_disconnected', roomId, ttl: ROOM_TTL_MS });
+      scheduleCleanup(roomId);
+    } else {
+      cleanupRoom(roomId, 'both_left');
     }
   });
 });
