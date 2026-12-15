@@ -145,10 +145,16 @@ function initGame() {
 }
 
 function chooseRules(mode) {
+  if (mode === 'holdem') {
+    openModeRules('holdem');
+    showNetBanner("TriZone Hold'em — в разработке");
+    return;
+  }
   game.mode = mode;
   game.awaitingModeSelect = false;
   game.awaitingOpponentSelect = true;
-  renderControls();
+  game.awaitingInitiative = false;
+  render();
 }
 
 function startMode(opponent) {
@@ -1514,9 +1520,24 @@ function renderControls() {
   const c = document.getElementById('controls');
   if (game.awaitingModeSelect) {
     c.innerHTML = `<div class="prompt">Выбери правила</div>
-      <div class="mode-choice-row"><button class="btn-mode" onclick="chooseRules('classic')">⚔️ Slot 7<br><small style="font-size:12px;font-weight:normal">100 HP · 7 слотов</small></button><button class="mode-rules-btn" onclick="openModeRules('classic')" aria-label="Правила Slot 7">ⓘ</button></div>
-      <div class="mode-choice-row"><button class="btn-mode hardcore" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small style="font-size:12px;font-weight:normal">200 HP · атака до блока</small></button><button class="mode-rules-btn" onclick="openModeRules('hardcore')" aria-label="Правила InitBreaker">ⓘ</button></div>
-      <div class="mode-choice-row"><button class="btn-mode power" onclick="chooseRules('power')">⚡ Power<br><small style="font-size:12px;font-weight:normal">300 HP · Мощь · Свободный бой</small></button><button class="mode-rules-btn" onclick="openModeRules('power')" aria-label="Правила Power">ⓘ</button></div>`;
+      <div class="mode-grid">
+        <div class="mode-card">
+          <button class="btn-mode mode-main" onclick="chooseRules('classic')">⚔️ Slot 7<br><small>100 HP · 7 слотов</small></button>
+          <button class="mode-rules-btn" onclick="openModeRules('classic')" aria-label="Правила Slot 7">ⓘ</button>
+        </div>
+        <div class="mode-card">
+          <button class="btn-mode hardcore mode-main" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small>200 HP · атака до блока</small></button>
+          <button class="mode-rules-btn" onclick="openModeRules('hardcore')" aria-label="Правила InitBreaker">ⓘ</button>
+        </div>
+        <div class="mode-card">
+          <button class="btn-mode power mode-main" onclick="chooseRules('power')">⚡ Power<br><small>300 HP · Мощь · Свободный бой</small></button>
+          <button class="mode-rules-btn" onclick="openModeRules('power')" aria-label="Правила Power">ⓘ</button>
+        </div>
+        <div class="mode-card">
+          <button class="btn-mode holdem mode-main" onclick="chooseRules('holdem')">🃏 TriZone Hold'em<br><small>В разработке</small></button>
+          <button class="mode-rules-btn" onclick="openModeRules('holdem')" aria-label="Правила TriZone Hold'em">ⓘ</button>
+        </div>
+      </div>`;
     return;
   }
   if (game.awaitingOpponentSelect) {
@@ -1756,6 +1777,7 @@ const MODE_RULES = {
   classic: { title: 'Slot 7', text: '<b>Slot 7:</b> 100 HP · 7 слотов на фазу · 2 фазы · до 2 побед.' },
   hardcore: { title: 'InitBreaker', text: '<b>InitBreaker:</b> 200 HP · Инициатива за 10 HP · Бить до блока.' },
   power: { title: 'Power', text: '<b>Power:</b> 300 HP · Одновременные ходы · Мощь за комбо · Неудержимость при 100.' },
+  holdem: { title: "TriZone Hold'em", text: "<b>TriZone Hold'em:</b> концепт в разработке. Покерная подача боя: ставки, давление и чтение оппонента в формате TriZone." },
 };
 function openModeRules(mode) {
   const m = MODE_RULES[mode];
@@ -1773,22 +1795,81 @@ function closeModeRules(ev) {
   if (modal) modal.classList.add('hidden');
 }
 
-async function exportLogs() {
-  if (game && game.matchLog && !sessionLogs.includes(game.matchLog)) {
-    sessionLogs.push(game.matchLog);
-  }
-  await saveLogs();
-  const data = {
+function buildLogsExport() {
+  return {
     exportedAt: new Date().toISOString(),
     aiStats: brain ? brain.stats : null,
     sessionLogs,
     comboStats: (brain && brain.stats && brain.stats.comboStats) || {},
   };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = `trizone_logs_${Date.now()}.json`; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function logsFileName() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
+  return `trizone_logs_${stamp}.json`;
+}
+async function exportLogs() {
+  if (game && game.matchLog && !sessionLogs.includes(game.matchLog)) {
+    sessionLogs.push(game.matchLog);
+  }
+  await saveLogs();
+  const data = buildLogsExport();
+  const json = JSON.stringify(data, null, 2);
+  const file = new File([json], logsFileName(), { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+      await navigator.share({ files: [file], title: 'TriZone logs' });
+      showNetBanner('Логи готовы к отправке');
+      return;
+    }
+  } catch (e) {
+    // fall through to download/clipboard
+  }
+  try {
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showNetBanner('Логи сохранены файлом');
+    return;
+  } catch (_) {}
+  try {
+    await navigator.clipboard.writeText(json);
+    showNetBanner('Логи скопированы в буфер');
+  } catch (_) {
+    showNetBanner('Не удалось экспортировать логи', 'error');
+  }
+}
+
+async function copyLogsCompact() {
+  if (game && game.matchLog && !sessionLogs.includes(game.matchLog)) {
+    sessionLogs.push(game.matchLog);
+  }
+  await saveLogs();
+  const lines = [];
+  const logs = Array.isArray(sessionLogs) ? sessionLogs : [];
+  for (const m of logs) {
+    lines.push(`match ${m.startedAt || ''} mode=${m.mode || ''} result=${m.result || ''}`);
+    const phases = Array.isArray(m.phases) ? m.phases : [];
+    for (const p of phases) {
+      for (const e of (p.slots || [])) {
+        const atk = e.attacker === 'player' ? (e.playerAction || '') : (e.aiAction || '');
+        const def = e.attacker === 'player' ? (e.aiAction || '') : (e.playerAction || '');
+        const res = e.blocked ? 'block' : 'hit';
+        const combo = e.combo || '-';
+        lines.push(`slot ${e.slot} | atk ${atk} | def ${def} | ${res} | dmg ${e.damage || 0} | combo ${combo}`);
+      }
+    }
+  }
+  const text = lines.join('\n') || 'no logs';
+  try {
+    await navigator.clipboard.writeText(text);
+    showNetBanner('Краткий лог скопирован');
+  } catch (_) {
+    showNetBanner('Не удалось скопировать лог', 'error');
+  }
 }
 
 function openCheatsheet() {

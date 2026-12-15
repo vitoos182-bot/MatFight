@@ -124,6 +124,19 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .rules-modal-body b{color:#4fc3f7}
 .mode-choice-row{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
 .mode-choice-row .btn-mode{margin:6px 0}
+.mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.mode-card{display:flex;align-items:stretch;gap:6px;min-width:0}
+.mode-card .mode-main{flex:1;min-width:0;margin:0;padding:14px 12px;min-height:78px;font-size:16px;line-height:1.2}
+.mode-card .mode-main small{display:block;font-size:11px;font-weight:normal;line-height:1.25;margin-top:4px;opacity:.95}
+.mode-card .mode-rules-btn{align-self:stretch;width:34px;min-width:34px;height:auto;border-radius:10px;margin:0}
+.btn-mode.holdem{background:#1f7a6b}
+.btn-mode.holdem:hover{background:#24907f}
+@media (max-width: 420px){
+  .mode-grid{gap:8px}
+  .mode-card .mode-main{padding:12px 8px;font-size:14px;min-height:72px}
+  .mode-card .mode-main small{font-size:10px}
+  .mode-card .mode-rules-btn{width:32px;min-width:32px}
+}
 .btn-newmatch{background:#16a085;padding:12px 24px;font-size:14px;margin:6px}
 .status-ok{color:#2ecc71}
 .status-warn{color:#e67e22}
