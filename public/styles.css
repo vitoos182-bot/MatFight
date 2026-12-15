@@ -6,7 +6,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .net-banner{position:sticky;top:0;z-index:100;padding:8px 12px;background:#1f6f43;color:#fff;text-align:center;border-radius:8px;font-size:12px;line-height:1.35}
 .net-banner.error{background:#a33}
 .net-banner.hidden{display:none}
-.arena{display:flex;justify-content:space-around;align-items:center;padding:16px;background:linear-gradient(180deg,#16213e,#0f1a33);border-radius:12px;min-height:190px;position:relative}
+.arena{display:flex;justify-content:space-around;align-items:center;gap:16px;padding:16px;background:linear-gradient(180deg,#16213e,#0f1a33);border-radius:12px;min-height:190px;position:relative}
+.arena::before{content:'';position:absolute;left:50%;top:10%;bottom:10%;width:1px;background:rgba(255,255,255,.08);transform:translateX(-50%);pointer-events:none}
 .turn-switch{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none;z-index:15;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
 .turn-switch svg{display:block}
 .turn-switch.show{opacity:1;animation:turnSpinCW 1s cubic-bezier(.42,0,1,1)}
@@ -105,12 +106,30 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .menu-content.hidden{display:none}
 .menu-content button{width:100%;padding:10px 14px;font-size:13px;background:#34495e}
 .menu-content button:hover{background:#3d566e}
+.net-room-info{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #2a3a5c;border-radius:8px;background:#101a31}
+.net-room-info.hidden{display:none}
+.net-room-label{font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:.04em}
+.net-room-number{font-size:28px;font-weight:800;color:#f0c040;letter-spacing:1px}
+.net-room-actions{display:flex;gap:8px;flex-wrap:wrap}
+.net-room-btn{flex:1;min-width:140px;width:auto}
+.mode-rules-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;min-width:26px;padding:0;margin-left:6px;border-radius:50%;font-size:14px;line-height:1;background:#2c3e50;color:#f0c040;vertical-align:middle}
+.mode-rules-btn:hover{background:#3d566e}
+.rules-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:200}
+.rules-modal.hidden{display:none}
+.rules-modal-card{width:min(520px,100%);background:#16213e;border:1px solid #2a3a5c;border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.rules-modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.rules-modal-title{color:#f0c040;font-weight:700;font-size:15px}
+.rules-modal-close{background:#2c3e50;padding:6px 10px;font-size:13px;min-width:auto}
+.rules-modal-body{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45;color:#ddd}
+.rules-modal-body b{color:#4fc3f7}
+.mode-choice-row{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.mode-choice-row .btn-mode{margin:6px 0}
 .btn-newmatch{background:#16a085;padding:12px 24px;font-size:14px;margin:6px}
 .status-ok{color:#2ecc71}
 .status-warn{color:#e67e22}
 .streak-indicator{text-align:center;padding:8px;background:#0f1a33;border-radius:8px;font-size:13px;color:#8fa5c8;margin-bottom:8px}
 .streak-indicator b{color:#f0c040}
-.strikes{display:flex;gap:3px;flex-wrap:nowrap;justify-content:center;min-height:46px;margin-bottom:4px;max-width:220px;overflow:visible;align-items:center}
+.strikes{display:flex;gap:4px;flex-wrap:nowrap;justify-content:center;min-height:46px;margin-bottom:4px;max-width:220px;overflow:visible;align-items:center}
 .strike{display:inline-flex;align-items:center;justify-content:center;width:24px;height:28px;border-radius:4px;font-size:14px;font-weight:bold;color:#fff;flex-shrink:0;text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
 .strike-g{background:#e67e22;border-color:#f39c12}
 .strike-k{background:#27ae60;border-color:#2ecc71}
@@ -291,7 +310,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
   }
   .strikes {
     max-width: 100%;
-    gap: 2px;
+    gap: 3px;
     min-height: 32px;
   }
   .combo-badges,

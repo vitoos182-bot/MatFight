@@ -12,7 +12,7 @@
     for (const fn of listeners) {
       try { fn(event, data); } catch (e) { console.error(e); }
     }
-    if (event === 'created' || event === 'joined' || event === 'rejoined') {
+    if (event === 'created' || event === 'joined' || event === 'rejoined' || event === 'quickMatched') {
       window.net = window.net || {};
       window.net.roomId = data.roomId;
       window.net.role = data.role;
@@ -100,11 +100,19 @@
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'action', action }));
   }
 
+  async function quickMatch(mode) {
+    window.net.roomId = null;
+    window.net.role = null;
+    await connectWS();
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'quickMatch', mode }));
+  }
+
   function onNetEvent(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
-  window.netApi = { connectWS, createRoom, joinRoom, sendAction, onNetEvent };
+  window.netApi = { connectWS, createRoom, joinRoom, sendAction, quickMatch, onNetEvent };
   window.connectWS = connectWS;
   window.createRoom = createRoom;
   window.joinRoom = joinRoom;
   window.sendAction = sendAction;
+  window.quickMatch = quickMatch;
 })();

@@ -839,10 +839,54 @@ function isMyNetTurn() {
 function showNetPanel() {
   const p = document.getElementById('netPanel');
   if (p) p.style.display = 'flex';
+  setNetStatus('Создай комнату или введи номер.');
 }
 function setNetStatus(text) {
   const el = document.getElementById('netStatus');
   if (el) el.textContent = text;
+}
+function showRoomInfo(roomId) {
+  const box = document.getElementById('netRoomInfo');
+  const num = document.getElementById('netRoomNumber');
+  if (num) num.textContent = roomId ? `#${roomId}` : '—';
+  if (box) box.classList.toggle('hidden', !roomId);
+}
+function roomShareUrl(roomId) {
+  return `https://matfight-pvp.onrender.com/?join=${encodeURIComponent(roomId)}`;
+}
+async function copyRoomNumber() {
+  const roomId = window.net && window.net.roomId;
+  if (!roomId) return;
+  const text = String(roomId);
+  try {
+    await navigator.clipboard.writeText(text);
+    showNetBanner(`Номер комнаты ${roomId} скопирован`);
+  } catch (_) {
+    setNetStatus(`Номер комнаты: ${roomId}`);
+    showNetBanner(`Номер комнаты: ${roomId}`);
+  }
+}
+async function shareRoomNumber() {
+  const roomId = window.net && window.net.roomId;
+  if (!roomId) return;
+  const url = roomShareUrl(roomId);
+  const text = `Играй в TriZone со мной! Номер комнаты: ${roomId}`;
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && typeof tg.openTelegramLink === 'function') {
+      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+      return;
+    }
+  } catch (_) {}
+  if (navigator.share) {
+    try { await navigator.share({ title: 'TriZone', text, url }); return; } catch (_) {}
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    showNetBanner('Ссылка на комнату скопирована');
+  } catch (_) {
+    showNetBanner(`Ссылка: ${url}`, 'error');
+  }
 }
 let netBannerTimer = null;
 function hideNetBanner() {
@@ -866,6 +910,7 @@ function showNetBanner(text, kind) {
 }
 async function createNetRoom() {
   try {
+    showRoomInfo(null);
     setNetStatus('Создаём комнату...');
     await connectWS();
     await createRoom(game.mode);
@@ -876,11 +921,23 @@ async function createNetRoom() {
 }
 async function joinNetRoom() {
   const code = (document.getElementById('netRoomCode') || {}).value || '';
-  if (!code.trim()) { showNetBanner('Введите код комнаты', 'error'); return; }
+  if (!code.trim()) { showNetBanner('Введи номер комнаты', 'error'); return; }
   try {
     setNetStatus('Подключаемся...');
     await connectWS();
     await joinRoom(code.trim());
+  } catch (e) {
+    setNetStatus('Ошибка подключения');
+    showNetBanner('Не удалось подключиться к серверу', 'error');
+  }
+}
+async function quickMatchRoom() {
+  try {
+    showRoomInfo(null);
+    setNetStatus('Ищем соперника...');
+    showNetBanner('Ищем соперника...');
+    await connectWS();
+    await netApi.quickMatch(game.mode);
   } catch (e) {
     setNetStatus('Ошибка подключения');
     showNetBanner('Не удалось подключиться к серверу', 'error');
@@ -1215,7 +1272,8 @@ function renderHeader() {
   }
   if ((game.opponent === 'pvp' || game.opponent === 'net') && pvpState) {
     const modeLabel = game.mode === 'classic' ? 'Slot 7' : (game.mode === 'power' ? 'Power' : 'InitBreaker');
-    hl.textContent = game.opponent === 'net' ? `🌐 Сеть • ${modeLabel}` : 'ПвП';
+    const roomTag = (game.opponent === 'net' && window.net && window.net.roomId) ? ` • #${window.net.roomId}` : '';
+    hl.textContent = game.opponent === 'net' ? `🌐 Сеть • ${modeLabel}${roomTag}` : 'ПвП';
     hc.textContent = game.mode === 'hardcore'
       ? `HP ${game.playerHP} — ${game.aiHP}`
       : `Матч: ${game.matchScore.player} — ${game.matchScore.ai}`;
@@ -1456,9 +1514,9 @@ function renderControls() {
   const c = document.getElementById('controls');
   if (game.awaitingModeSelect) {
     c.innerHTML = `<div class="prompt">Выбери правила</div>
-      <button class="btn-mode" onclick="chooseRules('classic')">⚔️ Slot 7<br><small style="font-size:12px;font-weight:normal">100 HP · 7 слотов</small></button>
-      <button class="btn-mode hardcore" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small style="font-size:12px;font-weight:normal">200 HP · атака до блока</small></button>
-      <button class="btn-mode power" onclick="chooseRules('power')">⚡ Power<br><small style="font-size:12px;font-weight:normal">300 HP · Мощь · Свободный бой</small></button>`;
+      <div class="mode-choice-row"><button class="btn-mode" onclick="chooseRules('classic')">⚔️ Slot 7<br><small style="font-size:12px;font-weight:normal">100 HP · 7 слотов</small></button><button class="mode-rules-btn" onclick="openModeRules('classic')" aria-label="Правила Slot 7">ⓘ</button></div>
+      <div class="mode-choice-row"><button class="btn-mode hardcore" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small style="font-size:12px;font-weight:normal">200 HP · атака до блока</small></button><button class="mode-rules-btn" onclick="openModeRules('hardcore')" aria-label="Правила InitBreaker">ⓘ</button></div>
+      <div class="mode-choice-row"><button class="btn-mode power" onclick="chooseRules('power')">⚡ Power<br><small style="font-size:12px;font-weight:normal">300 HP · Мощь · Свободный бой</small></button><button class="mode-rules-btn" onclick="openModeRules('power')" aria-label="Правила Power">ⓘ</button></div>`;
     return;
   }
   if (game.awaitingOpponentSelect) {
@@ -1691,8 +1749,28 @@ function renderComboStats() {
 
 function toggleMenu() {
   const menu = document.getElementById('menuContent');
-  if (!menu) return;
-  menu.classList.toggle('hidden');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+const MODE_RULES = {
+  classic: { title: 'Slot 7', text: '<b>Slot 7:</b> 100 HP · 7 слотов на фазу · 2 фазы · до 2 побед.' },
+  hardcore: { title: 'InitBreaker', text: '<b>InitBreaker:</b> 200 HP · Инициатива за 10 HP · Бить до блока.' },
+  power: { title: 'Power', text: '<b>Power:</b> 300 HP · Одновременные ходы · Мощь за комбо · Неудержимость при 100.' },
+};
+function openModeRules(mode) {
+  const m = MODE_RULES[mode];
+  if (!m) return;
+  const modal = document.getElementById('rulesModal');
+  const title = document.getElementById('rulesModalTitle');
+  const body = document.getElementById('rulesModalBody');
+  if (title) title.textContent = `Правила — ${m.title}`;
+  if (body) body.innerHTML = `<div>${m.text}</div>`;
+  if (modal) modal.classList.remove('hidden');
+}
+function closeModeRules(ev) {
+  if (ev && ev.target && ev.target.id !== 'rulesModal') return;
+  const modal = document.getElementById('rulesModal');
+  if (modal) modal.classList.add('hidden');
 }
 
 async function exportLogs() {
@@ -1824,20 +1902,53 @@ window.addEventListener('beforeunload', () => {
   if (brain && brain.useServer) brain.saveNow();
 });
 
+async function autoJoinFromLink() {
+  try {
+    const params = new URLSearchParams(location.search);
+    let code = params.get('join') || params.get('start') || '';
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+      if (!code && sp) code = sp;
+    } catch (_) {}
+    code = String(code || '').trim();
+    if (!/^\d{4,8}$/.test(code)) return;
+    if (game && game.online) return;
+    if (!game) initGame();
+    game.mode = 'classic';
+    showNetPanel();
+    setNetStatus(`Подключаемся к комнате ${code}...`);
+    await connectWS();
+    await joinRoom(code);
+  } catch (e) {
+    console.warn('autoJoin failed', e);
+  }
+}
+
 (async () => {
   brain = new AIBrain();
   await brain.load();
   await loadLogs();
   initGame();
+  await autoJoinFromLink();
   if (window.netApi && window.netApi.onNetEvent) {
     window.netApi.onNetEvent((event, data) => {
       if (event === 'created') {
         window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = false; window.net.mode = data.mode;
         setNetStatus(`Комната ${data.roomId} создана. Ждём оппонента...`);
-        showNetBanner(`Комната ${data.roomId} создана. Ждём оппонента...`);
+        showRoomInfo(data.roomId);
+        showNetBanner(`Номер комнаты: ${data.roomId}. Ждём оппонента...`);
       } else if (event === 'joined' || event === 'rejoined') {
         window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = true; window.net.mode = data.mode;
         setNetStatus(`Подключено к комнате ${data.roomId}.`);
+        showRoomInfo(data.roomId);
+        if (game) game.mode = data.mode;
+        startNetGame();
+        hideNetBanner();
+      } else if (event === 'quickMatched') {
+        window.net.roomId = data.roomId; window.net.role = data.role; window.net.connected = true; window.net.mode = data.mode;
+        setNetStatus(`Соперник найден. Комната ${data.roomId}.`);
+        showRoomInfo(data.roomId);
         if (game) game.mode = data.mode;
         startNetGame();
         hideNetBanner();

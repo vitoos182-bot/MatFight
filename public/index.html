@@ -54,12 +54,21 @@
   <div class="controls" id="controls"></div>
   <div id="netPanel" style="display:none; margin:10px 0; padding:12px; background:#16213e; border-radius:8px; gap:8px; flex-direction:column;">
     <div style="font-size:13px; color:#f0c040; font-weight:bold;">Сетевая игра</div>
-    <div id="netStatus" style="font-size:12px; color:#aaa;">Создай комнату или введи код.</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn-mode" style="flex:1; min-width:140px;" onclick="createNetRoom()">Создать комнату</button>
+    <div id="netStatus" style="font-size:12px; color:#aaa;">Создай комнату или введи номер.</div>
+    <div id="netRoomInfo" class="net-room-info hidden">
+      <div class="net-room-label">Номер комнаты</div>
+      <div id="netRoomNumber" class="net-room-number">—</div>
+      <div class="net-room-actions">
+        <button class="btn-menu-toggle net-room-btn" onclick="copyRoomNumber()">📋 Скопировать</button>
+        <button class="btn-menu-toggle net-room-btn" onclick="shareRoomNumber()">📤 Поделиться</button>
+      </div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <input id="netRoomCode" placeholder="Код комнаты" style="flex:1; min-width:120px; padding:10px; border-radius:6px; border:1px solid #444; background:#0f1629; color:#fff;">
+      <button class="btn-mode" style="flex:1; min-width:140px;" onclick="createNetRoom()">Создать комнату</button>
+      <button class="btn-mode pvp" style="flex:1; min-width:140px;" onclick="quickMatchRoom()">🎲 Random</button>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="netRoomCode" placeholder="Номер комнаты" style="flex:1; min-width:120px; padding:10px; border-radius:6px; border:1px solid #444; background:#0f1629; color:#fff;">
       <button class="btn-mode pvp" style="flex:1; min-width:120px;" onclick="joinNetRoom()">Войти</button>
     </div>
   </div>
@@ -102,6 +111,16 @@
       <button onclick="resetAIMemory()">🔄 Сброс памяти AI</button>
       <button onclick="openCheatsheet()">📋 Шпаргалка</button>
     </div>
+  </div>
+</div>
+
+<div id="rulesModal" class="rules-modal hidden" onclick="closeModeRules(event)">
+  <div class="rules-modal-card" onclick="event.stopPropagation()">
+    <div class="rules-modal-head">
+      <div class="rules-modal-title" id="rulesModalTitle">Правила</div>
+      <button class="rules-modal-close" onclick="closeModeRules()">✕</button>
+    </div>
+    <div class="rules-modal-body" id="rulesModalBody"></div>
   </div>
 </div>
 

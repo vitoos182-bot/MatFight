@@ -382,6 +382,43 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (msg.type === 'quickMatch') {
+      const mode = msg.mode === 'hardcore' ? 'hardcore' : 'classic';
+      let waiting = null;
+      for (const r of rooms.values()) {
+        if (r.isQuick && r.mode === mode && Array.isArray(r.players) && r.players.length === 1) {
+          const p1 = r.players[0];
+          if (p1 && p1.readyState === 1) { waiting = r; break; }
+        }
+      }
+      if (waiting) {
+        if (!waiting.gameState) {
+          waiting.gameState = createGameState(waiting.mode || 'classic');
+          if (waiting.gameState.mode === 'classic') startRound(waiting.gameState, 1);
+        }
+        waiting.players.push(ws);
+        ws.roomId = waiting.id;
+        ws.role = 'p2';
+        cancelCleanup(waiting.id);
+        safeSend(ws, { type: 'quickMatched', roomId: waiting.id, role: 'p2', mode: waiting.mode });
+        safeSend(ws, { type: 'state', state: waiting.gameState });
+        safeSend(waiting.players[0], { type: 'quickMatched', roomId: waiting.id, role: 'p1', mode: waiting.mode });
+        safeSend(waiting.players[0], { type: 'state', state: waiting.gameState });
+        return;
+      }
+      let id = makeId();
+      while (rooms.has(id)) id = makeId();
+      const room = { id, mode, players: [ws], createdAt: Date.now(), gameState: createGameState(mode), isQuick: true };
+      if (mode === 'classic') startRound(room.gameState, 1);
+      rooms.set(id, room);
+      ws.roomId = id;
+      ws.role = 'p1';
+      cancelCleanup(id);
+      safeSend(ws, { type: 'created', roomId: id, role: 'p1', mode, waiting: true, quick: true });
+      safeSend(ws, { type: 'state', state: room.gameState });
+      return;
+    }
+
     if (msg.type === 'rejoin') {
       const roomId = String(msg.roomId || '').trim();
       const role = msg.role === 'p2' ? 'p2' : (msg.role === 'p1' ? 'p1' : null);
