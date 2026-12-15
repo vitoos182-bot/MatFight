@@ -1,6 +1,6 @@
 'use strict';
 
-var LS_AI = 'terverbox_ai_v1';
+var LS_AI = 'trizone_ai_v1';
 var ZONES_AI = ['Г', 'К', 'Н'];
 
 class AIBrain {
@@ -24,10 +24,8 @@ class AIBrain {
       const r = await fetch('/api/ai-memory');
       if (!r.ok) throw new Error('no server');
       const data = await r.json();
-      if (data && data.playerAttackSeq) {
-        this.stats = Object.assign(this.empty(), data);
-        if (typeof this.stats.aiConsecutiveBlocks !== 'number') this.stats.aiConsecutiveBlocks = 0;
-      }
+      this.stats = Object.assign(this.empty(), data || {});
+      if (typeof this.stats.aiConsecutiveBlocks !== 'number') this.stats.aiConsecutiveBlocks = 0;
       this.useServer = true;
       return 'server';
     } catch(e) {

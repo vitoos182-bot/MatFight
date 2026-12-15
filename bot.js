@@ -262,7 +262,7 @@ bot.command('start', async (ctx) => {
   // Если WEBAPP_URL задан — показываем кнопку «Играть» (WebApp)
   if (WEBAPP_URL) {
     const webKb = new InlineKeyboard().webApp('🎮 Играть', WEBAPP_URL);
-    await ctx.reply('Добро пожаловать в Тервербокс! Нажми «🎮 Играть», чтобы открыть игру.', { reply_markup: webKb });
+    await ctx.reply('Добро пожаловать в TriZone! Нажми «🎮 Играть», чтобы открыть игру.', { reply_markup: webKb });
     return;
   }
 
@@ -270,7 +270,7 @@ bot.command('start', async (ctx) => {
     .text('Создать матч (Классика)', 'create:classic').row()
     .text('Создать матч (Хардкор)', 'create:hardcore').row()
     .text('Присоединиться (введи код)', 'joininfo');
-  await ctx.reply('Тервербокс PvP.\nСоздай матч или введи код: /start CODE', { reply_markup: kb });
+  await ctx.reply('TriZone PvP.\nСоздай матч или введи код: /start CODE', { reply_markup: kb });
 });
 
 bot.callbackQuery('joininfo', async (ctx) => {

@@ -29,7 +29,7 @@ const MAX_ROUNDS = Rules.MAX_ROUNDS;
 const HP_CLASSIC = Rules.HP_CLASSIC;
 const HP_HARDCORE = Rules.HP_HARDCORE;
 const INITIATIVE_COST = Rules.INITIATIVE_COST;
-const LS_LOGS = 'terverbox_logs';
+const LS_LOGS = 'trizone_logs';
 const COMBO_ICONS = {
   'Двойка': '✌️',
   'Тройка': '🤟',
@@ -1689,7 +1689,7 @@ async function exportLogs() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `terverbox_logs_${Date.now()}.json`; a.click();
+  a.href = url; a.download = `trizone_logs_${Date.now()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

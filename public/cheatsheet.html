@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Тервербокс — Шпаргалка</title>
+<title>TriZone — Шпаргалка</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -140,7 +140,7 @@ function downloadPNG() {
   html2canvas(document.getElementById('sheet'), { backgroundColor: '#0f1525', scale: 2, useCORS: true, logging: false }).then(canvas => {
     canvas.toBlob(blob => {
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'terverbox_cheatsheet.png';
+      const a = document.createElement('a'); a.href = url; a.download = 'trizone_cheatsheet.png';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       btn.textContent = '✅ Скачано!'; setTimeout(() => { btn.textContent = '📥 Скачать PNG'; btn.disabled = false; }, 1500);
