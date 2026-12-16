@@ -30,6 +30,7 @@ const HP_CLASSIC = Rules.HP_CLASSIC;
 const HP_HARDCORE = Rules.HP_HARDCORE;
 const INITIATIVE_COST = Rules.INITIATIVE_COST;
 const LS_LOGS = 'trizone_logs';
+const APP_VERSION = '1.0.0';
 const COMBO_ICONS = {
   'Двойка': '✌️',
   'Тройка': '🤟',
@@ -1796,10 +1797,26 @@ function closeModeRules(ev) {
 }
 
 function buildLogsExport() {
+  const currentMatch = game ? {
+    mode: game.mode,
+    opponent: game.opponent,
+    round: game.round,
+    phase: game.phase,
+    slot: game.slot,
+    phaseLog: Array.isArray(game.phaseLog) ? game.phaseLog : [],
+    comboStats: game.comboStats || {},
+    matchHistory: game.matchHistory || { attacks: [], defenses: [] },
+    matchScore: game.matchScore || { player: 0, ai: 0 },
+    playerHP: game.playerHP,
+    aiHP: game.aiHP,
+    matchLog: game.matchLog || null,
+  } : null;
   return {
+    version: APP_VERSION,
     exportedAt: new Date().toISOString(),
+    currentMatch,
     aiStats: brain ? brain.stats : null,
-    sessionLogs,
+    sessionLogs: Array.isArray(sessionLogs) ? sessionLogs : [],
     comboStats: (brain && brain.stats && brain.stats.comboStats) || {},
   };
 }
@@ -1849,25 +1866,31 @@ async function copyLogsCompact() {
   }
   await saveLogs();
   const lines = [];
-  const logs = Array.isArray(sessionLogs) ? sessionLogs : [];
-  for (const m of logs) {
-    lines.push(`match ${m.startedAt || ''} mode=${m.mode || ''} result=${m.result || ''}`);
-    const phases = Array.isArray(m.phases) ? m.phases : [];
-    for (const p of phases) {
-      for (const e of (p.slots || [])) {
-        const atk = e.attacker === 'player' ? (e.playerAction || '') : (e.aiAction || '');
-        const def = e.attacker === 'player' ? (e.aiAction || '') : (e.playerAction || '');
-        const res = e.blocked ? 'block' : 'hit';
-        const combo = e.combo || '-';
-        lines.push(`slot ${e.slot} | atk ${atk} | def ${def} | ${res} | dmg ${e.damage || 0} | combo ${combo}`);
-      }
-    }
+  const sourceLog = (game && Array.isArray(game.phaseLog) && game.phaseLog.length)
+    ? game.phaseLog
+    : (() => {
+        const logs = Array.isArray(sessionLogs) ? sessionLogs : [];
+        const last = logs[logs.length - 1];
+        const slots = [];
+        for (const p of (last && last.phases) || []) for (const e of (p.slots || [])) slots.push(e);
+        return slots;
+      })();
+  for (const e of sourceLog) {
+    const atk = e.attacker === 'player' ? (e.playerAction ?? '') : (e.aiAction ?? '');
+    const def = e.attacker === 'player' ? (e.aiAction ?? '') : (e.playerAction ?? '');
+    const res = e.blocked ? 'block' : 'hit';
+    const combo = e.combo ? e.combo : '—';
+    const streak = e.attacker === 'player'
+      ? (e.playerStreakAfter ?? e.playerStreakTotalDamage ?? 0)
+      : (e.aiStreakAfter ?? e.aiStreakTotalDamage ?? 0);
+    lines.push(`slot ${e.slot ?? ''} | atk ${atk} | def ${def} | ${res} | dmg ${e.damage ?? 0} | combo ${combo} | streak ${streak}`);
   }
   const text = lines.join('\n') || 'no logs';
   try {
     await navigator.clipboard.writeText(text);
     showNetBanner('Краткий лог скопирован');
-  } catch (_) {
+  } catch (e) {
+    console.warn('copyLogsCompact failed', e);
     showNetBanner('Не удалось скопировать лог', 'error');
   }
 }
