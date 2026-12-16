@@ -205,14 +205,17 @@ class AIBrain {
       for (const z of ZONES_AI) if (z !== last) add(z, 0.15);
     }
     if (prev2 === prev && prev === last) {
-      add(last, 0.30);
+      add(last, 0.45); // Четверка
       for (const z of ZONES_AI) if (z !== last) add(z, 0.10);
     }
     if (prev2 === 'Г' && prev === 'К' && last === 'Н') { add('Н', 0.40); add('Г', 0.40); }
     if (prev2 === 'Н' && prev === 'К' && last === 'Г') { add('Г', 0.40); add('Н', 0.40); }
     if (prev2 && prev && prev2 === prev && prev !== last) {
-      add(last, 0.50);
+      add(last, 0.55); // Молот (X-X-Y -> Y)
       add(prev2, 0.30);
+    }
+    if (prev2 && prev && prev2 !== prev && prev === last) {
+      add(prev2, 0.50); // Зеркало (X-Y-Y -> X)
     }
     delete weights.null;
     delete weights.undefined;
@@ -371,19 +374,24 @@ class AIBrain {
     const hpDiff = (gameState ? gameState.aiHP - gameState.playerHP : 0);
     if (playerZones.length >= 2 && hpDiff < 0) reasons.push('игрок в серии и догоняет — жду комбо');
 
-    // Если игрок в серии — бот должен блокировать его комбо
-    const playerStreakLen = playerZones.length;
-    if (playerStreakLen >= 2) {
-      const last = playerZones[playerStreakLen - 1];
-      const prev = playerZones[playerStreakLen - 2];
-      let likelyNext = null;
-      
-      if (prev === last) likelyNext = last; // Тройка
-      if (prev !== last && last === 'К') likelyNext = prev === 'Г' ? 'Н' : 'Г'; // Лесенка
-      
-      if (likelyNext) {
-        scores[likelyNext] += 1.0; // Агрессивно ставим защиту
-        reasons.push(`БЛОКИРУЮ комбо игрока → ${likelyNext}`);
+    // Угроза завершения комбо (по всем комбо, через Rules.checkCombo)
+    const R = (typeof window !== 'undefined' && window.Rules) ? window.Rules : (typeof Rules !== 'undefined' ? Rules : null);
+    let blockedComboName = null;
+    if (R && R.checkCombo && playerZones.length >= 1) {
+      let best = null;
+      for (const z of ZONES_AI) {
+        const hypothetical = playerZones.concat([z]);
+        const combo = R.checkCombo(hypothetical);
+        if (!combo) continue;
+        const bonus = (combo.totalBonus || 0) * 0.35;
+        scores[z] += bonus;
+        if (!best || (combo.totalBonus || 0) > (best.totalBonus || 0) || ((combo.totalBonus || 0) === (best.totalBonus || 0) && (combo.length || 0) > (best.length || 0))) {
+          best = { z, name: combo.name, totalBonus: combo.totalBonus, length: combo.length };
+        }
+      }
+      if (best) {
+        blockedComboName = best.name;
+        reasons.push(`БЛОКИРУЮ комбо ${best.name} → ${best.z}`);
       }
     }
     
@@ -493,14 +501,21 @@ class AIBrain {
       return { type: 'attack', zone, reasoning: `НЕУДЕРЖИМОСТЬ: ${reason}` };
     }
 
-    if (pn >= 2) {
-      const last = playerStreak.zones[pn - 1];
-      const prev = playerStreak.zones[pn - 2];
-      let likelyNext = null;
-      if (prev === last) likelyNext = last;
-      if (prev !== last && last === 'К') likelyNext = prev === 'Г' ? 'Н' : 'Г';
-      if (likelyNext && Math.random() < 0.60) {
-        return { type: 'defend', zone: likelyNext, reasoning: `Блок комбо игрока → ${likelyNext}` };
+    if (pn >= 1) {
+      const R = (typeof window !== 'undefined' && window.Rules) ? window.Rules : (typeof Rules !== 'undefined' ? Rules : null);
+      if (R && R.checkCombo) {
+        let best = null;
+        for (const z of ZONES_AI) {
+          const combo = R.checkCombo(playerStreak.zones.concat([z]));
+          if (!combo) continue;
+          if (!best || (combo.totalBonus || 0) > (best.totalBonus || 0) || ((combo.totalBonus || 0) === (best.totalBonus || 0) && (combo.length || 0) > (best.length || 0))) {
+            best = { z, name: combo.name, totalBonus: combo.totalBonus, length: combo.length };
+          }
+        }
+        const chance = best && best.length >= 4 ? 0.75 : 0.60;
+        if (best && Math.random() < chance) {
+          return { type: 'defend', zone: best.z, reasoning: `БЛОКИРУЮ комбо ${best.name} → ${best.z}` };
+        }
       }
     }
 
