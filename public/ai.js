@@ -128,7 +128,7 @@ class AIBrain {
         const third = ZONES_AI.find(z => z !== a && z !== b);
         const w = (b === 'К') ? 0.35 : 0.20;
         scores[third] += w;
-        reasons.push((b === 'К' ? 'подозрение Лесенка' : 'подозрение Ступенька') + ` → ${third}`);
+        reasons.push((b === 'К' ? 'подозрение Лесенка' : 'подозрение серия') + ` → ${third}`);
       }
     }
     const same = seq.slice(1).filter((z,i)=>z===seq[i]).length;
@@ -276,8 +276,8 @@ class AIBrain {
       const others = ZONES_AI.filter(z => z !== last);
       return pickFromPaths([
         { zone: last, bonus: 0.60, reason: `Тройка ${last}`, risky: isRisky(prev, last, last) },
-        { zone: others[0], bonus: 0.35, reason: `Крюк ${others[0]}`, risky: isRisky(prev, last, others[0]) },
-        { zone: others[1], bonus: 0.35, reason: `Крюк ${others[1]}`, risky: isRisky(prev, last, others[1]) },
+        { zone: others[0], bonus: 0.35, reason: `Смена на ${others[0]}`, risky: isRisky(prev, last, others[0]) },
+        { zone: others[1], bonus: 0.35, reason: `Смена на ${others[1]}`, risky: isRisky(prev, last, others[1]) },
       ]);
     }
 
@@ -285,7 +285,7 @@ class AIBrain {
       const finish = prev === 'Г' ? 'Н' : 'Г';
       return pickFromPaths([
         { zone: finish, bonus: 0.50, reason: `Лесенка ${prev}→К→${finish}`, risky: isRisky(prev, last, finish) },
-        { zone: 'К', bonus: 0.30, reason: `Крюк КК`, risky: isRisky(prev, last, 'К') },
+        { zone: 'К', bonus: 0.30, reason: `Пара КК`, risky: isRisky(prev, last, 'К') },
         { zone: prev, bonus: 0.25, reason: `откат в ${prev}`, risky: false },
       ]);
     }
@@ -293,7 +293,7 @@ class AIBrain {
     if (n === 2 && prev && prev !== last && last !== 'К') {
       const third = ZONES_AI.find(z => z !== prev && z !== last);
       return pickFromPaths([
-        { zone: third, bonus: 0.40, reason: `Ступенька ${prev}→${last}→${third}`, risky: isRisky(prev, last, third) },
+        { zone: third, bonus: 0.40, reason: `Серия ${prev}→${last}→${third}`, risky: isRisky(prev, last, third) },
         { zone: last, bonus: 0.30, reason: `пара ${last}${last}`, risky: isRisky(prev, last, last) },
         { zone: prev, bonus: 0.20, reason: `откат в ${prev}`, risky: false },
       ]);
@@ -309,7 +309,7 @@ class AIBrain {
     if (n === 3 && prev === 'К' && (prev2 === 'Г' || prev2 === 'Н') && last !== prev2) {
       const third = ZONES_AI.filter(z => z !== last && z !== prev2)[0];
       return pickFromPaths([
-        { zone: last, bonus: 0.50, reason: `Глубина ${last}${last}`, risky: isRisky(prev, last, last) },
+        { zone: last, bonus: 0.50, reason: `Продолжение ${last}${last}`, risky: isRisky(prev, last, last) },
         { zone: prev2, bonus: 0.40, reason: `Возврат ${prev2}`, risky: isRisky(prev, last, prev2) },
         { zone: third, bonus: 0.15, reason: `третья ${third}`, risky: false },
       ]);
@@ -485,6 +485,14 @@ class AIBrain {
     const aiStreak = gameState.aiStreak || { zones: [], length: 0 };
     const myPower = gameState.aiPower || 0;
 
+    if (gameState.aiPowerHitsLeft > 0 || myPower >= 100) {
+      const pred = this.predictPlayerDefense();
+      const plan = this.planCombo(aiStreak, pred, gameState);
+      const zone = (plan && plan.zone) || (Math.random() < 0.5 ? 'Г' : 'Н');
+      const reason = (plan && plan.reason) || `Старт серии ${zone}`;
+      return { type: 'attack', zone, reasoning: `НЕУДЕРЖИМОСТЬ: ${reason}` };
+    }
+
     if (pn >= 2) {
       const last = playerStreak.zones[pn - 1];
       const prev = playerStreak.zones[pn - 2];
@@ -499,12 +507,11 @@ class AIBrain {
     const pred = this.predictPlayerDefense();
     const plan = this.planCombo(aiStreak, pred, gameState);
     if (plan.zone) {
-      const tag = gameState.aiPowerHitsLeft > 0 ? 'НЕУДЕРЖИМОСТЬ: ' : '';
-      return { type: 'attack', zone: plan.zone, reasoning: `${tag}${plan.reason}` };
+      return { type: 'attack', zone: plan.zone, reasoning: plan.reason };
     }
 
     if (myPower < 40 && Math.random() < 0.25) {
-      return { type: 'defend', zone: ZONES_AI[Math.floor(Math.random() * 3)], reasoning: 'Защита (коплю мощь)' };
+      return { type: 'defend', zone: ZONES_AI[Math.floor(Math.random() * 3)], reasoning: 'Защита (блок)' };
     }
     const startZone = Math.random() < 0.5 ? 'Г' : 'Н';
     return { type: 'attack', zone: startZone, reasoning: `Старт серии ${startZone}` };
