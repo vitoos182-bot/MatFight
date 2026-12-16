@@ -1,8 +1,19 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px;padding-top:calc(12px + env(safe-area-inset-top, 0px));padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px))}
 .container{width:100%;max-width:900px;display:flex;flex-direction:column;gap:10px}
-.header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#16213e;border-radius:8px;font-size:13px}
-.header .score{color:#f0c040;font-weight:bold}
+.header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;background:#16213e;border-radius:8px;font-size:13px;min-width:0}
+.header .score{color:#f0c040;font-weight:bold;text-align:center;flex:0 0 auto}
+.header-brand{display:flex;align-items:center;gap:8px;min-width:0}
+.logo-mark{width:24px;height:24px;flex:0 0 auto;display:block}
+.logo-header{height:30px;width:auto;display:block}
+#headerLeft,#headerRight{white-space:nowrap}
+#headerLeft{overflow:hidden;text-overflow:ellipsis}
+#headerRight{text-align:right}
+@media (max-width:420px){
+  .header{font-size:12px;padding:8px 10px;gap:6px}
+  .logo-mark{width:20px;height:20px}
+  #headerRight{font-size:11px}
+}
 .net-banner{position:sticky;top:0;z-index:100;padding:8px 12px;background:#1f6f43;color:#fff;text-align:center;border-radius:8px;font-size:12px;line-height:1.35}
 .net-banner.error{background:#a33}
 .net-banner.hidden{display:none}
