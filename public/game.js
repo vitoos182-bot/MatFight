@@ -1656,13 +1656,14 @@ function renderControls() {
     }
     if (pvpState.turn === 'attack') {
       const attackerName = game.opponent === 'net' ? 'Ты' : (pvpState.attacker === 'p1' ? 'Игрок 1' : 'Игрок 2');
+      const isP2Atk = game.opponent !== 'net' && pvpState.attacker === 'p2';
       const keys = (game.opponent === 'net') ? '1 (Г), 2 (К), 3 (Н)' : (pvpState.attacker === 'p1' ? '1 (Г), 2 (К), 3 (Н)' : '7 (Г), 8 (К), 9 (Н)');
       c.innerHTML = `<div class="streak-indicator">👤 <b>${attackerName}</b> атакует<br><span style="color:#f0c040;font-size:12px;margin-top:4px;display:inline-block">💡 Клавиши: ${keys}</span></div>
       <div class="prompt"><span class="badge badge-attack">АТАКА</span> Слот ${game.slot}: зона удара</div>
       <div class="btn-row">
-        <button class="btn-attack" onclick="doAttack('Г')">Г<br><small>Голова</small></button>
-        <button class="btn-attack" onclick="doAttack('К')">К<br><small>Корпус</small></button>
-        <button class="btn-attack" onclick="doAttack('Н')">Н<br><small>Ноги</small></button>
+        <button class="btn-attack" onclick="doAttack('Г')"><span class="key">${isP2Atk?'7':'1'}</span>Г<br><small>Голова</small></button>
+        <button class="btn-attack" onclick="doAttack('К')"><span class="key">${isP2Atk?'8':'2'}</span>К<br><small>Корпус</small></button>
+        <button class="btn-attack" onclick="doAttack('Н')"><span class="key">${isP2Atk?'9':'3'}</span>Н<br><small>Ноги</small></button>
       </div>`;
     } else {
       const defenderName = game.opponent === 'net' ? 'Ты' : (pvpState.attacker === 'p1' ? 'Игрок 2' : 'Игрок 1');
@@ -1684,9 +1685,9 @@ function renderControls() {
           ? `<span style="font-size:12px;color:#888;align-self:center">Сплит исп.</span>`
           : `<button class="btn-split" onclick="pvpSplitMode.${isP2Def?'p2':'p1'}=true; renderControls()">${splitKey} · Сплит</button>`;
         buttonsHtml = `
-          <button class="btn-defend" onclick="doDefend('Г')">${isP2Def?'7':'1'} · Г<br><small>Голова</small></button>
-          <button class="btn-defend" onclick="doDefend('К')">${isP2Def?'8':'2'} · К<br><small>Корпус</small></button>
-          <button class="btn-defend" onclick="doDefend('Н')">${isP2Def?'9':'3'} · Н<br><small>Ноги</small></button>
+          <button class="btn-defend" onclick="doDefend('Г')"><span class="key">${isP2Def?'7':'1'}</span>Г<br><small>Голова</small></button>
+          <button class="btn-defend" onclick="doDefend('К')"><span class="key">${isP2Def?'8':'2'}</span>К<br><small>Корпус</small></button>
+          <button class="btn-defend" onclick="doDefend('Н')"><span class="key">${isP2Def?'9':'3'}</span>Н<br><small>Ноги</small></button>
           ${splitBtn}
         `;
       }
@@ -1704,9 +1705,9 @@ function renderControls() {
       <span style="color:#f0c040;font-size:12px;margin-top:4px;display:inline-block">💡 ${hint}</span></div>
       <div class="prompt"><span class="badge badge-attack">АТАКА</span> Слот ${game.slot}: зона удара</div>
       <div class="btn-row">
-        <button class="btn-attack" onclick="doAttack('Г')">1 · Г<br><small>Голова</small></button>
-        <button class="btn-attack" onclick="doAttack('К')">2 · К<br><small>Корпус</small></button>
-        <button class="btn-attack" onclick="doAttack('Н')">3 · Н<br><small>Ноги</small></button>
+        <button class="btn-attack" onclick="doAttack('Г')"><span class="key">1</span>Г<br><small>Голова</small></button>
+        <button class="btn-attack" onclick="doAttack('К')"><span class="key">2</span>К<br><small>Корпус</small></button>
+        <button class="btn-attack" onclick="doAttack('Н')"><span class="key">3</span>Н<br><small>Ноги</small></button>
       </div>`;
   } else {
     const streakTotal = game.aiStreak.totalDamage > 0 ? ` · нанесено: <b style="color:#e74c3c">${game.aiStreak.totalDamage}</b>` : '';
@@ -1717,9 +1718,9 @@ function renderControls() {
     c.innerHTML = `<div class="streak-indicator">🛡️ <b>AI атакует</b> · серия ${game.aiStreak.length}${streakTotal}</div>
       <div class="prompt"><span class="badge badge-defend">ЗАЩИТА</span> Слот ${game.slot}: зона защиты</div>
       <div class="btn-row">
-        <button class="btn-defend" onclick="doDefend('Г')">1 · Г<br><small>Голова</small></button>
-        <button class="btn-defend" onclick="doDefend('К')">2 · К<br><small>Корпус</small></button>
-        <button class="btn-defend" onclick="doDefend('Н')">3 · Н<br><small>Ноги</small></button>
+        <button class="btn-defend" onclick="doDefend('Г')"><span class="key">1</span>Г<br><small>Голова</small></button>
+        <button class="btn-defend" onclick="doDefend('К')"><span class="key">2</span>К<br><small>Корпус</small></button>
+        <button class="btn-defend" onclick="doDefend('Н')"><span class="key">3</span>Н<br><small>Ноги</small></button>
         ${splitBtn}
       </div>`;
   }
@@ -1774,6 +1775,30 @@ function toggleMenu() {
   const menu = document.getElementById('menuContent');
   if (menu) menu.classList.toggle('hidden');
 }
+
+function applyPlatformClass() {
+  const b = document.body;
+  if (!b) return;
+  let isDesktop = false;
+  let platform = null;
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    platform = (tg && tg.platform) ? String(tg.platform).toLowerCase() : null;
+    if (platform) {
+      isDesktop = ['tdesktop', 'macos', 'web', 'weba', 'webk', 'windows', 'linux'].includes(platform);
+      // android/ios/android_x/ios/... -> mobile
+    } else {
+      isDesktop = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches) || (navigator.maxTouchPoints === 0);
+    }
+  } catch (_) {
+    isDesktop = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches) || (navigator.maxTouchPoints === 0);
+  }
+  b.classList.toggle('is-desktop', isDesktop);
+  b.classList.toggle('is-mobile', !isDesktop);
+  try { console.info('[TriZone platform]', { platform, isDesktop, maxTouchPoints: navigator.maxTouchPoints, pointerFine: !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches) }); } catch (_) {}
+  return { platform, isDesktop };
+}
+window.applyPlatformClass = applyPlatformClass;
 
 const MODE_RULES = {
   classic: { title: 'Slot 7', text: '<b>Slot 7:</b> 100 HP · 7 слотов на фазу · 2 фазы · до 2 побед.' },
@@ -2031,6 +2056,7 @@ async function autoJoinFromLink() {
 }
 
 (async () => {
+  applyPlatformClass();
   brain = new AIBrain();
   await brain.load();
   await loadLogs();

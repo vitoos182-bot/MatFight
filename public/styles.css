@@ -66,6 +66,9 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .btn-defend{background:#2980b9;min-width:64px}
 .btn-defend:hover:not(:disabled){background:#3498db}
 .btn-split{background:#8e44ad;min-width:64px;font-size:13px}
+.btn-attack,.btn-defend,.btn-split{position:relative}
+.key{display:none}
+.is-desktop .key{display:inline-flex;position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 3px;align-items:center;justify-content:center;border-radius:4px;font-size:10px;line-height:1;font-weight:700;background:rgba(0,0,0,.35);color:#fff;pointer-events:none;z-index:2}
 .btn-split:hover:not(:disabled){background:#9b59b6}
 .btn-next{background:#27ae60;padding:12px 36px;margin-top:8px}
 .btn-next:hover{background:#2ecc71}
