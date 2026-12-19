@@ -150,6 +150,9 @@
         document.getElementById('nameP1').textContent = user.first_name;
       }
     }
+    const applyPlatform = () => { if (typeof window.applyPlatformClass === 'function') window.applyPlatformClass(); };
+    applyPlatform();
+    setTimeout(applyPlatform, 0);
     // Блокируем случайное закрытие
     window.addEventListener('beforeunload', (e) => {
       if (tg) { e.preventDefault(); }
