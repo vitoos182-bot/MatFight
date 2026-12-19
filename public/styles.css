@@ -29,7 +29,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .cat-mouse{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);font-size:48px;line-height:1;pointer-events:none;white-space:nowrap;z-index:50;animation:catMouseFloat 1.2s ease-in-out infinite}
 .cat-mouse.hidden{display:none}
 @keyframes catMouseFloat{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-8px)}}
-.fighter{display:grid;grid-template-rows:60px 110px 16px 16px;justify-items:center;align-content:start;gap:6px;transition:transform .15s;position:relative;align-self:stretch}
+.fighter{display:grid;grid-template-rows:minmax(76px,auto) 110px 16px 16px;justify-items:center;align-content:start;gap:6px;transition:transform .15s;position:relative;align-self:stretch}
 .fighter.attacking{transform:translateX(8px)}
 .fighter.hit{animation:shake .3s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
@@ -156,15 +156,16 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .status-warn{color:#e67e22}
 .streak-indicator{text-align:center;padding:8px;background:#0f1a33;border-radius:8px;font-size:13px;color:#8fa5c8;margin-bottom:8px}
 .streak-indicator b{color:#f0c040}
-.strikes{display:flex;gap:4px;flex-wrap:nowrap;justify-content:center;height:60px;min-height:60px;max-width:220px;overflow:visible;align-items:flex-end;align-self:end}
-.strike{display:inline-flex;align-items:center;justify-content:center;width:24px;height:28px;border-radius:4px;font-size:14px;font-weight:bold;color:#fff;flex-shrink:0;text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
+.strikes{display:flex;gap:clamp(2px,0.8vw,4px);flex-wrap:wrap;justify-content:center;min-height:calc(var(--strike-h,28px) * 2 + 8px);height:auto;max-width:min(220px,100%);overflow-x:clip;overflow-y:visible;align-content:flex-start;align-items:flex-end;align-self:start;position:relative;--strike-w:clamp(18px,5.2vw,24px);--strike-h:clamp(22px,6.5vw,28px)}
+.strike{display:inline-flex;align-items:center;justify-content:center;width:var(--strike-w,24px);height:var(--strike-h,28px);border-radius:4px;font-size:clamp(11px,3.2vw,14px);font-weight:bold;color:#fff;flex:0 0 var(--strike-w,24px);text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
 .strike-g{background:#e67e22;border-color:#f39c12}
 .strike-k{background:#27ae60;border-color:#2ecc71}
 .strike-n{background:#8e44ad;border-color:#9b59b6}
 .strike.blocked{opacity:.35;text-decoration:line-through}
 .strike.defense-action{transform:translateY(11px);background:#2980b9 !important;border-color:#3498db;color:#fff}
-.strike-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex-shrink:0}
-.strike-stack .strike{position:static;margin:0;width:24px;height:28px;font-size:14px}
+.strike-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:0 0 var(--strike-w,24px);align-self:flex-end;transform:translateY(calc((var(--strike-h,28px) + 3px) / 2));position:relative;z-index:2}
+.strike-stack .strike{position:static;margin:0;width:var(--strike-w,24px);height:var(--strike-h,28px);font-size:14px;flex:0 0 var(--strike-h,28px)}
+.strike-slot-frame{position:absolute;border:2px solid #fff;border-radius:6px;box-shadow:0 0 8px rgba(255,255,255,.55);pointer-events:none;z-index:4;display:none;box-sizing:border-box}
 .strike.unchained-hit{animation:unchainedStrike .5s cubic-bezier(.42,0,.58,1) both}
 @keyframes unchainedStrike{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
 .strike.defense-action.unchained-hit{animation:unchainedStrikeDefense .5s cubic-bezier(.42,0,.58,1) both}
@@ -346,8 +347,11 @@ button:disabled{opacity:.35;cursor:not-allowed}
   .strikes {
     max-width: 100%;
     gap: 3px;
-    min-height: 32px;
+    min-height: 44px;
+    --strike-w: 22px;
+    --strike-h: 26px;
   }
+  .strike, .strike-stack .strike { font-size: 12px; }
   .combo-badges,
   .combo-badges span {
     font-size: 14px;

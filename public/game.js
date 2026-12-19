@@ -1401,18 +1401,54 @@ function renderStrikes() {
             iconPlaced = true;
           }
         }
+        if (isLast) node.dataset.activeSlot = '1';
         block.appendChild(node);
       } else {
         block = null;
-        if (isLast) node.classList.add('strike-latest');
+        if (isLast) { node.classList.add('strike-latest'); node.dataset.activeSlot = '1'; }
         parent.appendChild(node);
       }
     }
+    let frame = parent.querySelector('.strike-slot-frame');
+    if (!frame) { frame = document.createElement('div'); frame.className = 'strike-slot-frame'; parent.appendChild(frame); }
   };
   renderSide(ps, pSlice, pCombo);
   renderSide(as, aSlice, aCombo);
   renderComboBadges();
+  requestAnimationFrame(positionStrikeFrames);
 }
+
+function positionStrikeFrames() {
+  for (const id of ['playerStrikes', 'aiStrikes']) {
+    const container = document.getElementById(id);
+    if (!container) continue;
+    const frame = container.querySelector('.strike-slot-frame');
+    if (!frame) continue;
+    const active = container.querySelector('[data-active-slot="1"]');
+    if (!active) { frame.style.display = 'none'; continue; }
+    // target is the whole split stack or the single strike
+    const target = active.classList.contains('strike') && active.parentElement && active.parentElement.classList.contains('strike-stack')
+      ? active.parentElement : active;
+    // if inside a combo-block, frame the whole combo block? No: frame should cover active slot (split = both letters).
+    const cRect = container.getBoundingClientRect();
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    const els = target.classList.contains('strike-stack') ? Array.from(target.querySelectorAll('.strike')) : [target];
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0) continue;
+      left = Math.min(left, r.left); top = Math.min(top, r.top);
+      right = Math.max(right, r.right); bottom = Math.max(bottom, r.bottom);
+    }
+    if (!isFinite(left)) { frame.style.display = 'none'; continue; }
+    const pad = 2;
+    frame.style.display = 'block';
+    frame.style.left = (left - cRect.left - pad) + 'px';
+    frame.style.top = (top - cRect.top - pad) + 'px';
+    frame.style.width = (right - left + pad * 2) + 'px';
+    frame.style.height = (bottom - top + pad * 2) + 'px';
+  }
+}
+window.addEventListener('resize', () => { try { positionStrikeFrames(); } catch (_) {} });
 
 function renderComboBadges() {
   const sides = [
