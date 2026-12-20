@@ -8,7 +8,7 @@ const Rules = (typeof window !== 'undefined' && window.Rules) ? window.Rules : {
   MAX_ROUNDS: 5,
   HP_CLASSIC: 100,
   HP_HARDCORE: 100,
-  INITIATIVE_COST: 10,
+  INITIATIVE_COST: 5,
   newStreak: function(){ return { zones: [], length: 0, totalDamage: 0 }; },
   isLestenka: function(z){ return (z[0]==='Г'&&z[1]==='К'&&z[2]==='Н') || (z[0]==='Н'&&z[1]==='К'&&z[2]==='Г'); },
   isKacheli: function(z){ return (z[0]==='Г'&&z[1]==='Н'&&z[2]==='Г'&&z[3]==='Н') || (z[0]==='Н'&&z[1]==='Г'&&z[2]==='Н'&&z[3]==='Г'); },
