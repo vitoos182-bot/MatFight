@@ -156,16 +156,16 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .status-warn{color:#e67e22}
 .streak-indicator{text-align:center;padding:8px;background:#0f1a33;border-radius:8px;font-size:13px;color:#8fa5c8;margin-bottom:8px}
 .streak-indicator b{color:#f0c040}
-.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:clamp(2px,0.7vw,4px);display:flex;gap:var(--sg);flex-wrap:nowrap;justify-content:center;min-height:var(--sh);max-width:none;max-height:none;padding:4px 4px 0;overflow:visible;align-content:center;align-items:flex-end;align-self:end}
-.strike{display:inline-flex;align-items:center;justify-content:center;width:var(--sw);height:var(--sh);border-radius:4px;font-size:clamp(10px,2.8vw,14px);font-weight:bold;color:#fff;flex:0 0 var(--sw);text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
+.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:2px;display:flex;gap:var(--sg);flex-wrap:wrap;justify-content:center;align-content:center;align-items:flex-end;min-height:calc(var(--sh)*2 + var(--sg));width:100%;max-width:100%;padding:18px 4px 4px;overflow:hidden;align-self:end}
+.strike{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:var(--sw);height:var(--sh);border-radius:4px;font-size:clamp(10px,2.8vw,14px);font-weight:bold;color:#fff;flex:0 0 var(--sw);text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
 .strike-g{background:#e67e22;border-color:#f39c12}
 .strike-k{background:#27ae60;border-color:#2ecc71}
 .strike-n{background:#8e44ad;border-color:#9b59b6}
 .strike.blocked{opacity:.35;text-decoration:line-through}
 .strike.defense-action{transform:none;background:#2980b9 !important;border-color:#3498db;color:#fff}
-.strike-stack,.slot-split{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;position:relative;width:var(--sw);height:calc(var(--sh) * 2 + 2px);flex:0 0 var(--sw);align-self:flex-end;overflow:visible}
-.strike-stack .strike,.slot-split .strike{position:static;margin:0;width:var(--sw);height:var(--sh);font-size:clamp(11px,2.8vw,14px);flex:0 0 var(--sh)}
-.strike-stack.stack-defense{margin-top:0;transform:none}
+.slot-split,.strike-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;box-sizing:border-box;width:var(--sw);height:calc(var(--sh)*2 + 2px);flex:0 0 var(--sw);align-self:center;overflow:visible}
+.slot-split .strike,.strike-stack .strike{position:static;margin:0;width:var(--sw);height:var(--sh);flex:0 0 var(--sh)}
+.slot-split.stack-defense,.strike-stack.stack-defense{transform:none}
 .strike.unchained-hit{animation:unchainedStrike .5s cubic-bezier(.42,0,.58,1) both}
 @keyframes unchainedStrike{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
 .strike.defense-action.unchained-hit{animation:unchainedStrikeDefense .5s cubic-bezier(.42,0,.58,1) both}
@@ -189,7 +189,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 }
 .combo-icon{
   position:absolute;
-  top:-20px;
+  top:-16px;
   left:50%;
   transform:translateX(-50%);
   font-size:15px;
@@ -350,10 +350,10 @@ button:disabled{opacity:.35;cursor:not-allowed}
     width: 100%;
   }
   .strikes {
-    max-width: none;
+    max-width: 100%;
     --sw: 20px;
     --sh: 24px;
-    --sg: 3px;
+    --sg: 2px;
   }
   .combo-badges,
   .combo-badges span {
@@ -391,6 +391,11 @@ button:disabled{opacity:.35;cursor:not-allowed}
     flex-basis: 12px;
   }
   .fighter .name { font-size: 10px; min-height: 14px; line-height: 14px; }
+  .strikes {
+    --sw: 19px;
+    --sh: 23px;
+    --sg: 2px;
+  }
   .btn-attack, .btn-defend, .btn-split {
     min-width: 0;
     flex: 1;
@@ -454,35 +459,19 @@ button:disabled{opacity:.35;cursor:not-allowed}
 /* reason-2 не показываем (экономим место) */
 .log .reason-2 { display:none; }
 
-/* ===== Лента ударов: первые 6 плашек меньше, последняя — крупная и с обводкой ===== */
-.strike.strike-small,
-.strike-stack.strike-small .strike,
-.slot-split.strike-small .strike {
-  width: calc(var(--sw) - 3px);
-  height: calc(var(--sh) - 3px);
-  font-size: clamp(10px,2.5vw,12.5px);
-}
-.strike-stack.strike-small,
-.slot-split.strike-small {
-  width: calc(var(--sw) - 3px);
-  height: calc(var(--sh) - 3px);
-  flex-basis: calc(var(--sw) - 3px);
-}
-.strike.strike-latest,.strike.slot-active {
+/* ===== Лента ударов: все плашки одного размера; рамка — на последнем сыгранном слоте ===== */
+.strike.slot-active {
   position: relative;
   border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.35);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
   z-index: 3;
 }
-.combo-block .strike.strike-latest,
-.combo-block .strike.slot-active{border-color:rgba(255,255,255,.15);box-shadow:none;z-index:auto}
-.strike-stack.strike-latest,.strike-stack.slot-active,.slot-split.slot-active {
+.slot-split.slot-active,.strike-stack.slot-active {
   border-radius: 6px;
-  box-shadow: 0 0 0 2px #fff, 0 0 6px rgba(255,255,255,.65);
+  box-shadow: 0 0 0 2px #fff;
   z-index: 3;
 }
-.strike-stack.strike-latest .strike,.strike-stack.slot-active .strike,
-.slot-split.strike-latest .strike,.slot-split.slot-active .strike{
-  border-color:rgba(255,255,255,.15);
-  box-shadow:none;
+.slot-split.slot-active .strike,.strike-stack.slot-active .strike {
+  border-color: rgba(255,255,255,.15);
+  box-shadow: none;
 }

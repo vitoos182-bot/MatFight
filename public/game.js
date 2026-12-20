@@ -1354,24 +1354,23 @@ function renderStrikes() {
   const pCombo = comboInfo(pSlice, game.playerStreak);
   const aCombo = comboInfo(aSlice, game.aiStreak);
 
-  const makeStrike = (item, animate, sizeClass) => {
+  const makeStrike = (item, animate) => {
     const defClass = item.isDefense ? ' defense-action' : '';
     const animClass = animate ? ' unchained-hit' : '';
-    const size = sizeClass ? ` ${sizeClass}` : '';
     if (item.raw.length === 2) {
       const wrap = document.createElement('div');
-      wrap.className = 'slot-split strike-stack' + size;
+      wrap.className = 'slot-split strike-stack';
       wrap.title = 'Сплит: ' + item.raw.split('').map(ch => map[ch][1]).join(' + ');
       for (const ch of item.raw) {
         const t = document.createElement('span');
-        t.className = `strike strike-${map[ch][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}${size}`;
+        t.className = `strike strike-${map[ch][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}`;
         t.textContent = ch;
         wrap.appendChild(t);
       }
       return wrap;
     }
     const t = document.createElement('span');
-    t.className = `strike strike-${map[item.raw][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}${size}`;
+    t.className = `strike strike-${map[item.raw][0]}${item.blocked ? ' blocked' : ''}${defClass}${animClass}`;
     t.textContent = item.raw;
     t.title = map[item.raw][1];
     return t;
@@ -1387,7 +1386,7 @@ function renderStrikes() {
     for (let i = 0; i < slice.length; i++) {
       const isLast = i === slice.length - 1;
       const animate = isLast && !!slice[i].unchained;
-      const node = makeStrike(slice[i], animate, isLast ? '' : 'strike-small');
+      const node = makeStrike(slice[i], animate);
       if (comboSet.has(i)) {
         if (!block) {
           block = document.createElement('div');
@@ -1402,6 +1401,7 @@ function renderStrikes() {
           }
         }
         block.appendChild(node);
+        if (isLast) node.classList.add('slot-active');
       } else {
         block = null;
         if (isLast) node.classList.add('slot-active');
