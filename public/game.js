@@ -7,7 +7,7 @@ const Rules = (typeof window !== 'undefined' && window.Rules) ? window.Rules : {
   WINS_NEEDED: 2,
   MAX_ROUNDS: 5,
   HP_CLASSIC: 100,
-  HP_HARDCORE: 200,
+  HP_HARDCORE: 100,
   INITIATIVE_COST: 10,
   newStreak: function(){ return { zones: [], length: 0, totalDamage: 0 }; },
   isLestenka: function(z){ return (z[0]==='Г'&&z[1]==='К'&&z[2]==='Н') || (z[0]==='Н'&&z[1]==='К'&&z[2]==='Г'); },
@@ -1263,7 +1263,7 @@ function renderHeader() {
   if (pb) pb.style.display = 'none';
   if (game.awaitingModeSelect) { hl.textContent = 'Выбор режима'; hc.textContent = '🥊'; hr.textContent = ''; return; }
   if (game.awaitingOpponentSelect) { hl.textContent = game.mode === 'classic' ? 'Slot 7' : (game.mode === 'power' ? 'Power' : 'InitBreaker'); hc.textContent = 'Выбор противника'; hr.textContent = ''; return; }
-  if (game.awaitingInitiative) { hl.textContent = 'InitBreaker'; hc.textContent = 'Инициатива'; hr.textContent = 'HP 200'; return; }
+  if (game.awaitingInitiative) { hl.textContent = 'InitBreaker'; hc.textContent = 'Инициатива'; hr.textContent = `HP ${HP_HARDCORE}`; return; }
   if (game.mode === 'power') {
     hl.textContent = game.opponent === 'net' ? '🌐 Сеть • Power' : 'Power';
     hc.textContent = `HP ${game.playerHP} — ${game.aiHP}`;
@@ -1528,7 +1528,7 @@ function renderControls() {
           <button class="mode-rules-btn" onclick="openModeRules('classic')" aria-label="Правила Slot 7">ⓘ</button>
         </div>
         <div class="mode-card">
-          <button class="btn-mode hardcore mode-main" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small>200 HP · атака до блока</small></button>
+          <button class="btn-mode hardcore mode-main" onclick="chooseRules('hardcore')">💀 InitBreaker<br><small>${HP_HARDCORE} HP · атака до блока</small></button>
           <button class="mode-rules-btn" onclick="openModeRules('hardcore')" aria-label="Правила InitBreaker">ⓘ</button>
         </div>
         <div class="mode-card">
@@ -1802,7 +1802,7 @@ window.applyPlatformClass = applyPlatformClass;
 
 const MODE_RULES = {
   classic: { title: 'Slot 7', text: '<b>Slot 7:</b> 100 HP · 7 слотов на фазу · 2 фазы · до 2 побед.' },
-  hardcore: { title: 'InitBreaker', text: '<b>InitBreaker:</b> 200 HP · Инициатива за 10 HP · Бить до блока.' },
+  hardcore: { title: 'InitBreaker', text: `<b>InitBreaker:</b> ${HP_HARDCORE} HP · Инициатива за ${INITIATIVE_COST} HP · Бить до блока.` },
   power: { title: 'Power', text: '<b>Power:</b> 300 HP · Одновременные ходы · Мощь за комбо · Неудержимость при 100.' },
   holdem: { title: "TriZone Hold'em", text: "<b>TriZone Hold'em:</b> концепт в разработке. Покерная подача боя: ставки, давление и чтение оппонента в формате TriZone." },
 };

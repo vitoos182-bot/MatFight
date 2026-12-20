@@ -13,7 +13,7 @@
   const WINS_NEEDED = 2;
   const MAX_ROUNDS = 5;
   const HP_CLASSIC = 100;
-  const HP_HARDCORE = 200;
+  const HP_HARDCORE = 100;
   const INITIATIVE_COST = 10;
 
   function newStreak() {
