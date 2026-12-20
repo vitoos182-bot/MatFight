@@ -157,16 +157,18 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .status-warn{color:#e67e22}
 .streak-indicator{text-align:center;padding:8px;background:#0f1a33;border-radius:8px;font-size:13px;color:#8fa5c8;margin-bottom:8px}
 .streak-indicator b{color:#f0c040}
-.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:clamp(2px,0.7vw,4px);display:flex;gap:var(--sg);flex-wrap:nowrap;justify-content:center;min-height:var(--sh);max-width:none;padding:4px;overflow:visible;align-content:center;align-items:center;align-self:end}
+.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:clamp(2px,0.7vw,4px);display:flex;gap:var(--sg);flex-wrap:nowrap;justify-content:center;min-height:var(--sh);max-width:none;padding:4px 4px 0;overflow:visible;align-content:center;align-items:flex-end;align-self:end}
 .strike{display:inline-flex;align-items:center;justify-content:center;width:var(--sw);height:var(--sh);border-radius:4px;font-size:clamp(10px,2.8vw,14px);font-weight:bold;color:#fff;flex:0 0 var(--sw);text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
 .strike-g{background:#e67e22;border-color:#f39c12}
 .strike-k{background:#27ae60;border-color:#2ecc71}
 .strike-n{background:#8e44ad;border-color:#9b59b6}
 .strike.blocked{opacity:.35;text-decoration:line-through}
 .strike.defense-action{transform:none;background:#2980b9 !important;border-color:#3498db;color:#fff}
-.strike-stack,.slot-split{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px;flex:0 0 auto;align-self:center}
-.strike-stack .strike,.slot-split .strike{position:static;margin:0;width:var(--sw);height:var(--sh);font-size:clamp(11px,2.8vw,14px);flex:0 0 var(--sw)}
-.strike-stack.stack-defense{margin-top:0}
+.strike-stack,.slot-split{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;position:relative;width:var(--sw);height:var(--sh);flex:0 0 var(--sw);align-self:flex-end}
+.strike-stack .strike,.slot-split .strike{position:absolute;left:0;margin:0;width:var(--sw);height:var(--sh);font-size:clamp(11px,2.8vw,14px);flex:none}
+.strike-stack .strike:first-child,.slot-split .strike:first-child{bottom:calc(100% + 2px)}
+.strike-stack .strike:last-child,.slot-split .strike:last-child{bottom:0}
+.strike-stack.stack-defense{margin-top:0;transform:none}
 .strike.unchained-hit{animation:unchainedStrike .5s cubic-bezier(.42,0,.58,1) both}
 @keyframes unchainedStrike{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
 .strike.defense-action.unchained-hit{animation:unchainedStrikeDefense .5s cubic-bezier(.42,0,.58,1) both}
@@ -346,7 +348,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
     width: 100%;
   }
   .strikes {
-    max-width: 100%;
+    max-width: none;
     --sw: 20px;
     --sh: 24px;
     --sg: 3px;
@@ -371,12 +373,6 @@ button:disabled{opacity:.35;cursor:not-allowed}
   .combo-badges.combo-badges-dense span{font-size:12px}
   .combo-badges.combo-badges-dense{gap:3px 2px}
   .combo-badges.combo-badges-dense .combo-count{font-size:8px}
-  .strike,
-  .strike-stack .strike {
-    width: 24px;
-    height: 28px;
-    font-size: 14px;
-  }
 }
 
 /* Очень узкие экраны (iPhone SE, старые телефоны) */
@@ -463,6 +459,12 @@ button:disabled{opacity:.35;cursor:not-allowed}
   width: calc(var(--sw) - 3px);
   height: calc(var(--sh) - 3px);
   font-size: clamp(10px,2.5vw,12.5px);
+}
+.strike-stack.strike-small,
+.slot-split.strike-small {
+  width: calc(var(--sw) - 3px);
+  height: calc(var(--sh) - 3px);
+  flex-basis: calc(var(--sw) - 3px);
 }
 .strike.strike-latest,.strike.slot-active {
   position: relative;
