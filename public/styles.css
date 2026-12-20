@@ -465,11 +465,11 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .strike.strike-latest,.strike.slot-active {
   position: relative;
   border: 2px solid #ffffff;
-  box-shadow: 0 0 6px rgba(255,255,255,.65);
+  box-shadow: 0 0 4px rgba(255,255,255,.55);
   z-index: 3;
 }
 .strike-stack.strike-latest,.strike-stack.slot-active,.slot-split.slot-active {
   border-radius: 6px;
-  box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.55);
+  box-shadow: 0 0 0 2px #fff, 0 0 4px rgba(255,255,255,.45);
   z-index: 3;
 }
