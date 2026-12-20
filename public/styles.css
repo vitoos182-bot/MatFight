@@ -156,7 +156,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .status-warn{color:#e67e22}
 .streak-indicator{text-align:center;padding:8px;background:#0f1a33;border-radius:8px;font-size:13px;color:#8fa5c8;margin-bottom:8px}
 .streak-indicator b{color:#f0c040}
-.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:2px;display:flex;gap:var(--sg);flex-wrap:wrap;justify-content:center;align-content:center;align-items:flex-end;min-height:calc(var(--sh)*2 + var(--sg));width:100%;max-width:100%;padding:18px 4px 4px;overflow:hidden;align-self:end}
+.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:2px;display:flex;gap:var(--sg);flex-wrap:wrap;justify-content:center;align-content:flex-end;align-items:flex-end;box-sizing:border-box;height:calc(var(--sh)*2 + var(--sg) + 10px);width:100%;max-width:100%;padding:0 4px 4px;overflow:hidden;align-self:end}
 .strike{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:var(--sw);height:var(--sh);border-radius:4px;font-size:clamp(10px,2.8vw,14px);font-weight:bold;color:#fff;flex:0 0 var(--sw);text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
 .strike-g{background:#e67e22;border-color:#f39c12}
 .strike-k{background:#27ae60;border-color:#2ecc71}
@@ -229,7 +229,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
     min-height: 140px;
   }
   .fighter {
-    grid-template-rows: minmax(48px,auto) 80px 16px 14px;
+    grid-template-rows: auto 80px 16px 14px;
     gap: 4px;
   }
   .fighter svg {
@@ -379,7 +379,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 
 /* Очень узкие экраны (iPhone SE, старые телефоны) */
 @media (max-width: 380px) {
-  .fighter { grid-template-rows: minmax(44px,auto) 64px 14px 12px; gap: 4px; }
+  .fighter { grid-template-rows: auto 64px 14px 12px; gap: 4px; }
   .fighter svg {
     width: 32px;
     height: 64px;
