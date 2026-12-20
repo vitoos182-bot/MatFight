@@ -42,8 +42,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .fighter.fighter-waiting svg{transform:scaleY(.9) translateY(5px);transition:transform .3s ease-in-out}
 .combo-badges-left{right:calc(50% + 58px);left:auto}
 .combo-badges-right{left:calc(50% + 58px);right:auto}
-.combo-badges{position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-wrap:nowrap;align-items:center;gap:5px 4px;padding:0;font-size:16px;line-height:1;z-index:1;pointer-events:none;width:max-content}
-.combo-badges[style*="display: grid"]{display:flex !important}
+.combo-badges{position:absolute;top:50%;transform:translateY(-50%);display:grid;grid-auto-flow:column;grid-template-columns:repeat(3,auto);grid-template-rows:repeat(3,auto);gap:5px 4px;padding:0;font-size:16px;line-height:1;z-index:1;pointer-events:none;width:max-content}
 .combo-badges span{font-size:16px;line-height:1}
 .combo-badge{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));line-height:1}
 .combo-count{font-size:10px;font-weight:bold;line-height:1}
@@ -157,17 +156,15 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .status-warn{color:#e67e22}
 .streak-indicator{text-align:center;padding:8px;background:#0f1a33;border-radius:8px;font-size:13px;color:#8fa5c8;margin-bottom:8px}
 .streak-indicator b{color:#f0c040}
-.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:clamp(2px,0.7vw,4px);display:flex;gap:var(--sg);flex-wrap:nowrap;justify-content:center;min-height:var(--sh);max-width:none;padding:4px 4px 0;overflow:visible;align-content:center;align-items:flex-end;align-self:end}
+.strikes{--sw:clamp(17px,4.8vw,24px);--sh:clamp(22px,6.2vw,28px);--sg:clamp(2px,0.7vw,4px);display:flex;gap:var(--sg);flex-wrap:nowrap;justify-content:center;min-height:var(--sh);max-width:none;max-height:none;padding:4px 4px 0;overflow:visible;align-content:center;align-items:flex-end;align-self:end}
 .strike{display:inline-flex;align-items:center;justify-content:center;width:var(--sw);height:var(--sh);border-radius:4px;font-size:clamp(10px,2.8vw,14px);font-weight:bold;color:#fff;flex:0 0 var(--sw);text-shadow:0 1px 2px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);transition:all 0.2s}
 .strike-g{background:#e67e22;border-color:#f39c12}
 .strike-k{background:#27ae60;border-color:#2ecc71}
 .strike-n{background:#8e44ad;border-color:#9b59b6}
 .strike.blocked{opacity:.35;text-decoration:line-through}
 .strike.defense-action{transform:none;background:#2980b9 !important;border-color:#3498db;color:#fff}
-.strike-stack,.slot-split{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;position:relative;width:var(--sw);height:var(--sh);flex:0 0 var(--sw);align-self:flex-end}
-.strike-stack .strike,.slot-split .strike{position:absolute;left:0;margin:0;width:var(--sw);height:var(--sh);font-size:clamp(11px,2.8vw,14px);flex:none}
-.strike-stack .strike:first-child,.slot-split .strike:first-child{bottom:calc(100% + 2px)}
-.strike-stack .strike:last-child,.slot-split .strike:last-child{bottom:0}
+.strike-stack,.slot-split{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;position:relative;width:var(--sw);height:calc(var(--sh) * 2 + 2px);flex:0 0 var(--sw);align-self:flex-end;overflow:visible}
+.strike-stack .strike,.slot-split .strike{position:static;margin:0;width:var(--sw);height:var(--sh);font-size:clamp(11px,2.8vw,14px);flex:0 0 var(--sh)}
 .strike-stack.stack-defense{margin-top:0;transform:none}
 .strike.unchained-hit{animation:unchainedStrike .5s cubic-bezier(.42,0,.58,1) both}
 @keyframes unchainedStrike{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -176,14 +173,19 @@ button:disabled{opacity:.35;cursor:not-allowed}
 /* ===== Обводка комбо: общий блок с рамкой вокруг всех плашек ===== */
 .combo-block{
   display:inline-flex;
-  align-items:center;
+  align-items:flex-end;
+  align-self:flex-end;
   gap:2px;
   position:relative;
   border:2px solid #ffffff;
   border-radius:6px;
   padding:2px;
+  margin-bottom:-4px;
   box-shadow:0 0 8px rgba(255,255,255,0.5);
   animation:drawBorder 0.3s ease-out;
+  box-sizing:border-box;
+  overflow:visible;
+  flex-shrink:0;
 }
 .combo-icon{
   position:absolute;
@@ -472,8 +474,15 @@ button:disabled{opacity:.35;cursor:not-allowed}
   box-shadow: 0 0 0 1px rgba(255,255,255,.35);
   z-index: 3;
 }
+.combo-block .strike.strike-latest,
+.combo-block .strike.slot-active{border-color:rgba(255,255,255,.15);box-shadow:none;z-index:auto}
 .strike-stack.strike-latest,.strike-stack.slot-active,.slot-split.slot-active {
   border-radius: 6px;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px #fff, 0 0 6px rgba(255,255,255,.65);
   z-index: 3;
+}
+.strike-stack.strike-latest .strike,.strike-stack.slot-active .strike,
+.slot-split.strike-latest .strike,.slot-split.slot-active .strike{
+  border-color:rgba(255,255,255,.15);
+  box-shadow:none;
 }
