@@ -189,7 +189,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 }
 .combo-icon{
   position:absolute;
-  top:-16px;
+  top:-19px;
   left:50%;
   transform:translateX(-50%);
   font-size:15px;
