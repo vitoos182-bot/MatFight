@@ -1360,7 +1360,7 @@ function renderStrikes() {
     const size = sizeClass ? ` ${sizeClass}` : '';
     if (item.raw.length === 2) {
       const wrap = document.createElement('div');
-      wrap.className = 'strike-stack' + size;
+      wrap.className = 'slot-split strike-stack' + size;
       wrap.title = 'Сплит: ' + item.raw.split('').map(ch => map[ch][1]).join(' + ');
       for (const ch of item.raw) {
         const t = document.createElement('span');
@@ -1404,7 +1404,7 @@ function renderStrikes() {
         block.appendChild(node);
       } else {
         block = null;
-        if (isLast) node.classList.add('strike-latest');
+        if (isLast) node.classList.add('slot-active');
         parent.appendChild(node);
       }
     }
