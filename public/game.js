@@ -29,6 +29,7 @@ const MAX_ROUNDS = Rules.MAX_ROUNDS;
 const HP_CLASSIC = Rules.HP_CLASSIC;
 const HP_HARDCORE = Rules.HP_HARDCORE;
 const INITIATIVE_COST = Rules.INITIATIVE_COST;
+const Power = (typeof window !== 'undefined' && window.Power) ? window.Power : null;
 const LS_LOGS = 'trizone_logs';
 const APP_VERSION = '1.0.0';
 const COMBO_ICONS = {
@@ -479,152 +480,51 @@ function resolvePvPSlot(attack, defense, attacker, defender) {
 
 /* ===== Power mode ===== */
 function powerComboBonus(combo) {
-  if (!combo) return 0;
-  const map = {
-    'Двойка': 10,
-    'Лесенка': 20,
-    'Тройка': 20,
-    'Качели': 25,
-    'Молот': 15,
-    'Зеркало': 15,
-    'Четверка': 40,
-    'Идеальная Лесенка': 50,
-  };
-  if (map[combo.name] != null) return map[combo.name];
-  return combo.tier === 'epic' ? 30 : 15;
-}
-
-function powerStrike(side, zone, multiplier) {
-  const streak = side === 'player' ? game.playerStreak : game.aiStreak;
-  streak.length += 1;
-  let base = streak.length;
-  if (base === 1 && zone === 'К') base = 2;
-  let dmg = base;
-  streak.zones.push(zone);
-  const combo = checkCombo(streak.zones);
-  let comboName = '', comboPower = 0, comboMeta = null;
-  if (combo) {
-    const bonus = combo.bonus;
-    dmg += bonus;
-    comboName = `${combo.name} +${combo.totalBonus}`;
-    comboPower = powerComboBonus(combo);
-    comboMeta = { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus };
-    recordCombo(side, combo.name);
-    
-    // Записываем статистику комбо
-    if (!game.comboStats) game.comboStats = {};
-    const comboKey = `${side === 'player' ? 'Ты' : 'AI'}: ${combo.name}`;
-    if (!game.comboStats[comboKey]) game.comboStats[comboKey] = { count: 0, totalDamage: 0, totalBonus: 0, tier: combo.tier };
-    game.comboStats[comboKey].count++;
-    game.comboStats[comboKey].totalBonus += bonus;
-    game.comboStats[comboKey].totalDamage += dmg; // Прибавляем урон
-
-    // Записываем в память AI
-    if (!brain.stats.comboStats) brain.stats.comboStats = {};
-    if (!brain.stats.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { count: 0, totalDamage: 0, totalBonus: 0, tier: combo.tier };
-    brain.stats.comboStats[comboKey].count++;
-    brain.stats.comboStats[comboKey].totalBonus += bonus;
-    brain.stats.comboStats[comboKey].totalDamage += dmg;
-    brain.save();
-  }
-  dmg = Math.max(1, Math.round(dmg * (multiplier || 1)));
-  streak.totalDamage += dmg;
-  if (side === 'player') {
-    game.aiHP = Math.max(0, game.aiHP - dmg);
-  } else {
-    game.playerHP = Math.max(0, game.playerHP - dmg);
-  }
-  return { dmg, comboName, comboPower, base, comboMeta };
+  return Power ? Power.powerComboBonus(combo) : (combo && combo.tier === 'epic' ? 30 : 15);
 }
 
 function powerCovered(zone) {
-  return zone && zone.length === 2 ? SPLITS[zone] : [zone];
+  return Power ? Power.powerCovered(zone) : (zone && zone.length === 2 ? SPLITS[zone] : [zone]);
+}
+
+function powerStrike(side, zone, multiplier) {
+  const r = Power.powerStrike(game, side, zone, multiplier);
+  if (r.comboMeta) {
+    // sync brain memory (shared module already updated game.comboStats/playerCombos)
+    if (!brain.stats.comboStats) brain.stats.comboStats = {};
+    const comboKey = `${side === 'player' ? 'Ты' : 'AI'}: ${r.comboMeta.name}`;
+    if (game.comboStats && game.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { ...game.comboStats[comboKey] };
+    brain.save();
+  }
+  return r;
 }
 
 function powerAddPower(side, amount) {
-  if (side === 'player') game.playerPower = Math.min(100, game.playerPower + amount);
-  else game.aiPower = Math.min(100, game.aiPower + amount);
+  return Power.powerAddPower(game, side, amount);
 }
 
 function powerCheckActivation() {
-  if (game.playerPower >= 100 && !game.powerUnchained && game.powerHitsLeft === 0 && !game.powerRisk) {
-    game.powerUnchained = true;
-    game.powerHitsLeft = 2;
-    game.powerComboBase = game.playerStreak.totalDamage;
-  }
-  if (game.aiPower >= 100 && !game.aiPowerUnchained && game.aiPowerHitsLeft === 0) {
-    game.aiPowerUnchained = true;
-    game.aiPowerHitsLeft = 2;
-    game.aiPowerComboBase = game.aiStreak.totalDamage;
-  }
+  return Power.powerCheckActivation(game);
 }
 
 function resolvePowerTurn(playerAction, aiAction) {
-  const pAtk = playerAction.type === 'attack';
-  const aAtk = aiAction.type === 'attack';
-  const pUnchained = game.powerUnchained || game.powerHitsLeft > 0;
-  const aiUnchained = game.aiPowerUnchained || game.aiPowerHitsLeft > 0;
-  const aiMult = game.aiPowerHitsLeft > 0 ? 1.5 : 1;
-  let pDamage = 0, aDamage = 0, pCombo = '', aCombo = '';
-  let pComboMeta = null, aComboMeta = null;
-  let pBlocked = false, aBlocked = false;
-
-  if (pAtk) {
-    if (!aAtk && Rules.checkPowerBlock(playerAction.zone, aiAction.zone, pUnchained)) {
-      pBlocked = true;
-      game.playerStreak = newStreak();
-    } else {
-      const r = powerStrike('player', playerAction.zone, 1);
-      pDamage = r.dmg; pCombo = r.comboName; pComboMeta = r.comboMeta;
-      if (r.comboPower > 0) powerAddPower('player', r.comboPower);
+  const res = Power.resolvePowerTurn(game, playerAction, aiAction);
+  // sync brain stats for any combos that happened this turn
+  if (brain && brain.stats) {
+    if (!brain.stats.comboStats) brain.stats.comboStats = {};
+    const keys = [];
+    if (res.logEntry && res.logEntry.playerComboMeta) keys.push(`Ты: ${res.logEntry.playerComboMeta.name}`);
+    if (res.logEntry && res.logEntry.aiComboMeta) keys.push(`AI: ${res.logEntry.aiComboMeta.name}`);
+    for (const k of keys) {
+      if (game.comboStats && game.comboStats[k]) brain.stats.comboStats[k] = { ...game.comboStats[k] };
     }
+    if (keys.length) brain.save();
   }
-
-  if (aAtk) {
-    if (!pAtk && Rules.checkPowerBlock(aiAction.zone, playerAction.zone, aiUnchained)) {
-      aBlocked = true;
-      game.aiStreak = newStreak();
-    } else {
-      const r = powerStrike('ai', aiAction.zone, aiMult);
-      aDamage = r.dmg; aCombo = r.comboName; aComboMeta = r.comboMeta;
-      if (r.comboPower > 0) powerAddPower('ai', r.comboPower);
-    }
-    if (game.aiPowerHitsLeft > 0) {
-      game.aiPowerHitsLeft--;
-      if (game.aiPowerHitsLeft <= 0) { game.aiPowerUnchained = false; game.aiPower = 0; }
-    }
-  }
-
-  // защита vs защита не даёт мощи
-
-  powerCheckActivation();
-
-  const logEntry = {
-    slot: game.slot,
-    attacker: pAtk ? 'player' : 'ai',
-    playerAction: playerAction.zone,
-    aiAction: aiAction.zone,
-    playerActionType: playerAction.type,
-    aiActionType: aiAction.type,
-    blocked: pBlocked || aBlocked,
-    damage: pDamage,
-    baseDamage: pDamage,
-    combo: pCombo,
-    comboMeta: pComboMeta,
-    playerComboMeta: pComboMeta,
-    aiComboMeta: aComboMeta,
-    aiReasoning: aiAction.reasoning || 'Power ход',
-    aiProbs: null,
-    aiSplit: aiAction.zone && aiAction.zone.length === 2,
-    playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
-    playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
-    playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
-    powerAIBlocked: aBlocked, powerAIDamage: aDamage, powerAICombo: aCombo,
-  };
-  game.phaseLog.push(logEntry);
-  if (game.currentPhase) game.currentPhase.slots.push(logEntry);
+  game.phaseLog.push(res.logEntry);
+  if (game.currentPhase) game.currentPhase.slots.push(res.logEntry);
   game.slot++;
   saveLogs();
+  return res;
 }
 
 function doPowerAction(type, zone) {
