@@ -865,13 +865,14 @@ function roomShareUrl(roomId) {
 async function copyRoomNumber() {
   const roomId = window.net && window.net.roomId;
   if (!roomId) return;
-  const text = String(roomId);
+  const modeLabel = game?.mode === 'classic' ? 'Slot 7' : game?.mode === 'hardcore' ? 'InitBreaker' : game?.mode === 'power' ? 'Power' : (game?.mode === 'holdem' ? "TriZone Hold'em" : (game?.mode || ''));
+  const text = `Го, я создал. Режим ${modeLabel}, комната #${roomId}`;
   try {
     await navigator.clipboard.writeText(text);
-    showNetBanner(`Номер комнаты ${roomId} скопирован`);
+    showNetBanner('Текст приглашения скопирован');
   } catch (_) {
-    setNetStatus(`Номер комнаты: ${roomId}`);
-    showNetBanner(`Номер комнаты: ${roomId}`);
+    setNetStatus(text);
+    showNetBanner(text);
   }
 }
 async function shareRoomNumber() {
