@@ -1337,22 +1337,32 @@ function renderStrikes() {
   const pSlice = playerStrikes.slice(-MAX_STRIKE_SLOTS);
   const aSlice = aiStrikes.slice(-MAX_STRIKE_SLOTS);
 
-  // Определяем последнее комбо текущей серии по правилам (Rules.checkCombo).
-  // Рамка ложится на последние N атакующих плашек (N = длина комбо); защита,
-  // стоящая между атаками комбо, в рамку не попадает.
-  const comboInfo = (slice, streak) => {
-    const zones = streak && Array.isArray(streak.zones) ? streak.zones : [];
-    const combo = zones.length >= 2 ? checkCombo(zones) : null;
-    const set = new Set();
-    if (combo && combo.length) {
-      const atkIdxs = [];
-      for (let i = 0; i < slice.length; i++) if (!slice[i].isDefense) atkIdxs.push(i);
-      atkIdxs.slice(-combo.length).forEach(i => set.add(i));
+  const comboInfo = (slice) => {
+    const zones = [];
+    const atkIdxs = [];
+    for (let i = 0; i < slice.length; i++) {
+      const item = slice[i];
+      if (item.blocked) {
+        zones.length = 0;
+        atkIdxs.length = 0;
+        continue;
+      }
+      if (item.isDefense) continue;
+      zones.push(item.raw);
+      atkIdxs.push(i);
     }
-    return { set, combo };
+    const combo = zones.length >= 2 ? checkCombo(zones) : null;
+    let span = null;
+    if (combo && combo.length && atkIdxs.length >= combo.length) {
+      const comboIdxs = atkIdxs.slice(-combo.length);
+      const first = comboIdxs[0];
+      const last = comboIdxs[comboIdxs.length - 1];
+      if (last - first + 1 <= MAX_STRIKE_SLOTS) span = { first, last };
+    }
+    return { span, combo: span ? combo : null };
   };
-  const pCombo = comboInfo(pSlice, game.playerStreak);
-  const aCombo = comboInfo(aSlice, game.aiStreak);
+  const pCombo = comboInfo(pSlice);
+  const aCombo = comboInfo(aSlice);
 
   const makeStrike = (item, animate) => {
     const defClass = item.isDefense ? ' defense-action' : '';
@@ -1376,10 +1386,8 @@ function renderStrikes() {
     return t;
   };
 
-  // Оборачиваем последние N плашек комбо в общую рамку. Непрерывные участки
-  // объединяем в один блок, защита между атаками комбо в рамку не попадает.
   const renderSide = (parent, slice, info) => {
-    const comboSet = info.set;
+    const span = info.span;
     const iconText = info.combo ? (COMBO_ICONS[info.combo.name] || info.combo.icon) : null;
     let block = null;
     let iconPlaced = false;
@@ -1387,7 +1395,8 @@ function renderStrikes() {
       const isLast = i === slice.length - 1;
       const animate = isLast && !!slice[i].unchained;
       const node = makeStrike(slice[i], animate);
-      if (comboSet.has(i)) {
+      const inCombo = !!span && i >= span.first && i <= span.last;
+      if (inCombo) {
         if (!block) {
           block = document.createElement('div');
           block.className = 'combo-block';
