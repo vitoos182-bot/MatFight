@@ -11,6 +11,7 @@
 <div class="container">
   <div class="header">
     <div class="header-brand">
+      <button id="headerBack" class="header-back hidden" type="button" onclick="navigateBack()" aria-label="Назад">←</button>
       <img src="/favicon.svg" alt="TriZone" class="logo-mark">
       <span id="headerLeft">Раунд 1</span>
     </div>
@@ -102,10 +103,6 @@
   </details>
 
   <div class="footer">
-    <details class="combo-stats" id="comboStatsWrap">
-      <summary style="cursor:pointer;color:#f0c040;font-size:12px;font-weight:bold;padding:4px 0">📊 Комбо за всё время</summary>
-      <div id="comboStats" style="margin-top:6px"></div>
-    </details>
     <div class="ai-stats" id="aiStats">Загрузка...</div>
   </div>
   <div class="footer-menu">
@@ -115,6 +112,10 @@
       <button onclick="copyLogsCompact()">📋 Скопировать кратко</button>
       <button onclick="resetAIMemory()">🔄 Сброс памяти AI</button>
       <button onclick="openCheatsheet()">📋 Шпаргалка</button>
+      <details class="combo-stats" id="comboStatsWrap">
+        <summary style="cursor:pointer;color:#f0c040;font-size:12px;font-weight:bold;padding:4px 0">📊 Комбо за всё время</summary>
+        <div id="comboStats" style="margin-top:6px"></div>
+      </details>
     </div>
   </div>
 </div>
@@ -139,10 +140,10 @@
       tg.expand();
       tg.setHeaderColor('#1a1a2e');
       tg.setBackgroundColor('#1a1a2e');
-      // Кнопка "Назад" для закрытия
+      // Кнопка "Назад" — внутренняя навигация (не закрывает WebApp)
       if (tg.BackButton) {
-        tg.BackButton.show();
-        tg.BackButton.onClick(() => tg.close());
+        tg.BackButton.onClick(() => { if (window.navigateBack) window.navigateBack(); });
+        if (window.syncBackUI) window.syncBackUI();
       }
       // Показываем имя пользователя
       const user = tg.initDataUnsafe?.user;

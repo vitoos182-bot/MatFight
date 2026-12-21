@@ -1236,8 +1236,7 @@ function renderFromState(state) {
   updateFighterWaiting(state);
 
   updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader(); updateCatMouse();
-  const logEl = document.getElementById('log');
-  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  syncBackUI();
 }
 
 function updateCatMouse() {
@@ -1251,8 +1250,7 @@ function render() {
   if (game && game.online && window.netState) { renderFromState(window.netState); return; }
   updateFighterWaiting(null);
   updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader(); updateCatMouse();
-  const logEl = document.getElementById('log');
-  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  syncBackUI();
 }
 
 function renderHeader() {
@@ -1769,7 +1767,39 @@ function renderComboStats() {
 function toggleMenu() {
   const menu = document.getElementById('menuContent');
   if (menu) menu.classList.toggle('hidden');
+  syncBackUI();
 }
+
+function canNavigateBack() {
+  const menu = document.getElementById('menuContent');
+  if (menu && !menu.classList.contains('hidden')) return true;
+  return !!(game && !game.awaitingModeSelect);
+}
+
+function syncBackUI() {
+  const show = canNavigateBack();
+  const btn = document.getElementById('headerBack');
+  if (btn) btn.classList.toggle('hidden', !show);
+  const bb = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton;
+  if (bb) {
+    if (show) bb.show();
+    else bb.hide();
+  }
+}
+
+function navigateBack() {
+  const menu = document.getElementById('menuContent');
+  if (menu && !menu.classList.contains('hidden')) {
+    menu.classList.add('hidden');
+    syncBackUI();
+    return;
+  }
+  if (game && !game.awaitingModeSelect) {
+    initGame();
+  }
+}
+window.navigateBack = navigateBack;
+window.syncBackUI = syncBackUI;
 
 function applyPlatformClass() {
   const b = document.body;

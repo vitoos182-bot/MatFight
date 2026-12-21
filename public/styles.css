@@ -4,6 +4,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;background:#16213e;border-radius:8px;font-size:13px;min-width:0}
 .header .score{color:#f0c040;font-weight:bold;text-align:center;flex:0 0 auto}
 .header-brand{display:flex;align-items:center;gap:8px;min-width:0}
+.header-back{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;min-width:26px;padding:0;border:1px solid #3a4d73;border-radius:6px;background:#1b2a4a;color:#fff;font-size:16px;line-height:1;flex:0 0 auto}
+.header-back:hover{background:#263a63}
+.header-back.hidden{display:none}
 .logo-mark{width:24px;height:24px;flex:0 0 auto;display:block}
 .logo-header{height:30px;width:auto;display:block}
 #headerLeft,#headerRight{white-space:nowrap}
