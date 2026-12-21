@@ -467,10 +467,9 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .log-caret { display:inline-block; font-size:9px; transition:transform .15s; }
 .log-details[open] .log-caret { transform:rotate(90deg); }
 .log-details .log { max-height:340px; overflow:auto; border-radius:0; border-top:1px solid #2a3a5c; }
-.log-compact { display:none; padding:4px 6px; border-top:1px solid #2a3a5c; }
 .log-details:not([open]) .log { display:none; }
-.log-details:not([open]) .log-compact { display:block; }
-.log-details[open] .log-compact { display:none; }
+.log-compact { display:block; padding:4px 6px; border-top:1px solid #2a3a5c; }
+.log-details[open] + .log-compact { display:none; }
 
 /* ===== Лента ударов: все плашки одного размера; рамка — на последнем сыгранном слоте ===== */
 .strike.slot-active {
