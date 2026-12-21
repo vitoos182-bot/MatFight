@@ -360,9 +360,10 @@ button:disabled{opacity:.35;cursor:not-allowed}
   }
   .strikes {
     max-width: 100%;
-    --sw: 20px;
-    --sh: 24px;
-    --sg: 2px;
+    --sw: 18px;
+    --sh: 22px;
+    --sg: 1px;
+    flex-wrap: nowrap;
   }
   .combo-badges,
   .combo-badges span {
@@ -401,9 +402,10 @@ button:disabled{opacity:.35;cursor:not-allowed}
   }
   .fighter .name { font-size: 10px; min-height: 14px; line-height: 14px; }
   .strikes {
-    --sw: 19px;
-    --sh: 23px;
-    --sg: 2px;
+    --sw: 17px;
+    --sh: 21px;
+    --sg: 1px;
+    flex-wrap: nowrap;
   }
   .btn-attack, .btn-defend, .btn-split {
     min-width: 0;
