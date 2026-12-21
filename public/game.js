@@ -860,6 +860,9 @@ function showRoomInfo(roomId) {
   if (box) box.classList.toggle('hidden', !roomId);
 }
 function roomShareUrl(roomId) {
+  return `https://t.me/TriZone_Bot/Game?startapp=${encodeURIComponent(roomId)}`;
+}
+function roomBrowserJoinUrl(roomId) {
   return `https://matfight-pvp.onrender.com/?join=${encodeURIComponent(roomId)}`;
 }
 async function copyRoomNumber() {
@@ -878,23 +881,25 @@ async function copyRoomNumber() {
 async function shareRoomNumber() {
   const roomId = window.net && window.net.roomId;
   if (!roomId) return;
-  const url = roomShareUrl(roomId);
-  const text = `Играй в TriZone со мной! Номер комнаты: ${roomId}`;
+  const modeLabel = game?.mode === 'classic' ? 'Slot 7' : game?.mode === 'hardcore' ? 'InitBreaker' : game?.mode === 'power' ? 'Power' : (game?.mode === 'holdem' ? "TriZone Hold'em" : (game?.mode || ''));
+  const tgLink = roomShareUrl(roomId);
+  const text = `Играй в TriZone со мной! Режим ${modeLabel}, комната #${roomId}`;
   try {
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg && typeof tg.openTelegramLink === 'function') {
-      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(tgLink)}&text=${encodeURIComponent(text)}`);
       return;
     }
   } catch (_) {}
   if (navigator.share) {
-    try { await navigator.share({ title: 'TriZone', text, url }); return; } catch (_) {}
+    try { await navigator.share({ title: 'TriZone', text, url: tgLink }); return; } catch (_) {}
   }
+  const browserUrl = roomBrowserJoinUrl(roomId);
   try {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(browserUrl);
     showNetBanner('Ссылка на комнату скопирована');
   } catch (_) {
-    showNetBanner(`Ссылка: ${url}`, 'error');
+    showNetBanner(`Ссылка: ${browserUrl}`, 'error');
   }
 }
 let netBannerTimer = null;
@@ -2061,13 +2066,14 @@ window.addEventListener('beforeunload', () => {
 async function autoJoinFromLink() {
   try {
     const params = new URLSearchParams(location.search);
-    let code = params.get('join') || params.get('start') || '';
+    const joinCode = String(params.get('join') || '').trim();
+    let startCode = String(params.get('start') || params.get('tgWebAppStartParam') || '').trim();
     try {
       const tg = window.Telegram && window.Telegram.WebApp;
       const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-      if (!code && sp) code = sp;
+      if (!startCode && sp) startCode = String(sp).trim();
     } catch (_) {}
-    code = String(code || '').trim();
+    const code = joinCode || startCode;
     if (!/^\d{4,8}$/.test(code)) return;
     if (game && game.online) return;
     if (!game) initGame();
@@ -2078,6 +2084,8 @@ async function autoJoinFromLink() {
     await joinRoom(code);
   } catch (e) {
     console.warn('autoJoin failed', e);
+    setNetStatus('Не удалось подключиться к комнате');
+    showNetBanner('Не удалось подключиться к комнате', 'error');
   }
 }
 
