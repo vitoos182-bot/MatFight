@@ -83,14 +83,26 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .cancel-split{background:#555;padding:10px 14px;font-size:13px}
 .split-select{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 .log{background:#16213e;border-radius:12px;padding:10px;max-height:340px;overflow-y:auto;font-size:13px}
-.log table{width:100%;border-collapse:collapse}
-.log th{text-align:left;padding:6px 5px;color:#888;font-weight:normal;border-bottom:1px solid #333;font-size:11px}
-.log td{padding:6px 5px;border-bottom:1px solid #222;vertical-align:top}
-.log .block{color:#2ecc71;font-weight:bold}
-.log .hit{color:#e74c3c}
-.log .combo{color:#f0c040;font-weight:bold;font-size:11px}
-.log .reason{color:#888;font-size:10.5px;font-style:italic;display:block;margin-top:2px;line-height:1.35}
-.log .reason-2{color:#777;font-size:10.5px;font-style:italic;display:block;line-height:1.35;opacity:.85}
+.log-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;gap:4px;align-items:center;padding:4px 8px;border-bottom:1px solid #222;font-size:11px;line-height:1.2;white-space:nowrap}
+.log-idx{color:#777;font-variant-numeric:tabular-nums}
+.log-pvp{font-size:9px;background:#1f2b4d;color:#9fb3d9;border:1px solid #33456f;border-radius:3px;padding:0 3px;margin-left:4px}
+.log-zones{display:inline-flex;align-items:center;gap:2px}
+.zone-badge{display:inline-block;min-width:14px;text-align:center;padding:0 3px;border-radius:3px;font-size:10px;font-weight:bold;color:#fff}
+.zone-g{background:#c05a17}
+.zone-k{background:#238b45}
+.zone-n{background:#7d3c98}
+.zone-plus{color:#666;font-size:9px}
+.log-arrow{color:#777;margin:0 2px}
+.log-result{font-size:10px;font-weight:bold}
+.log-row .block{color:#2ecc71}
+.log-row .hit{color:#e74c3c}
+.log-summary-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ccc}
+.log-streak{flex:0 0 auto;justify-self:end;font-size:10px;color:#f0c040;white-space:nowrap}
+.log-streak.player{color:#2ecc71}
+.log-streak.ai{color:#e74c3c}
+.log-dmg{flex:0 0 auto;justify-self:end;font-weight:bold;color:#e74c3c;white-space:nowrap}
+.log-dmg.zero{color:#666}
+.log-empty{color:#666;text-align:center;padding:16px;font-size:13px}
 .phase-result{text-align:center;padding:12px}
 .phase-result h2{color:#f0c040;margin-bottom:6px;font-size:17px}
 .phase-result p{margin-bottom:6px;color:#ccc;font-size:14px}
@@ -288,24 +300,21 @@ button:disabled{opacity:.35;cursor:not-allowed}
     font-size: 11px;
     overflow-x: auto;
   }
-  .log table {
+  .log-row {
+    gap: 3px;
+    padding: 3px 5px;
     font-size: 10px;
-    min-width: 100%;
   }
-  .log th, .log td {
-    padding: 4px 3px;
+  .log-summary-text {
+    font-size: 10px;
   }
-  .log .reason, .log .reason-2 {
+  .zone-badge {
+    min-width: 12px;
+    padding: 0 2px;
     font-size: 9px;
   }
-  .log td:nth-child(4),
-  .log th:nth-child(4) {
-    /* колонка "Атак." — скрываем на мобильных, чтобы не налезало */
-    display: none;
-  }
-  .log td:last-child {
-    /* формула урона — переносим под низ */
-    font-size: 9px;
+  .log-pvp {
+    font-size: 8px;
   }
 
   .combo-grid {
@@ -452,12 +461,16 @@ button:disabled{opacity:.35;cursor:not-allowed}
   user-select:none;
 }
 .combo-stats > summary { padding-left:0 !important; padding-right:0 !important; }
-.log-details .log { max-height:340px; border-radius:0; border-top:1px solid #2a3a5c; }
-.log-compact { display:none; padding:8px 10px; font-size:12px; line-height:1.3; color:#ddd; border-top:1px solid #2a3a5c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log-summary { list-style:none; display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden; }
+.log-summary::-webkit-details-marker { display:none; }
+.log-heading-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.log-caret { display:inline-block; font-size:9px; transition:transform .15s; }
+.log-details[open] .log-caret { transform:rotate(90deg); }
+.log-details .log { max-height:340px; overflow:auto; border-radius:0; border-top:1px solid #2a3a5c; }
+.log-compact { display:none; padding:4px 6px; border-top:1px solid #2a3a5c; }
 .log-details:not([open]) .log { display:none; }
 .log-details:not([open]) .log-compact { display:block; }
-/* reason-2 не показываем (экономим место) */
-.log .reason-2 { display:none; }
+.log-details[open] .log-compact { display:none; }
 
 /* ===== Лента ударов: все плашки одного размера; рамка — на последнем сыгранном слоте ===== */
 .strike.slot-active {

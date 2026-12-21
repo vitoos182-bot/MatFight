@@ -1452,69 +1452,55 @@ function renderComboBadges() {
 function renderLog() {
   const l = document.getElementById('log');
   const compact = document.getElementById('logCompact');
+  const logSummaryText = document.getElementById('logSummaryText');
+  const zoneClass = { 'Г': 'g', 'К': 'k', 'Н': 'n' };
+  const zoneMarkup = raw => (raw || '').split('').map(ch => `<span class="zone-badge zone-${zoneClass[ch] || 'n'}">${ch}</span>`).join('<span class="zone-plus">+</span>');
+  const rowMarkup = e => {
+    const playerAttacks = e.attacker === 'player';
+    const attack = playerAttacks ? e.playerAction : e.aiAction;
+    const defense = playerAttacks ? e.aiAction : e.playerAction;
+    const base = e.baseDamage || 0;
+    const bonusMeta = e.comboMeta || {};
+    const bonus = Number.isFinite(bonusMeta.bonus) ? bonusMeta.bonus : Math.max(0, (e.damage || 0) - base);
+    const totalBonus = Number.isFinite(bonusMeta.totalBonus) ? bonusMeta.totalBonus : bonus;
+    let summary = `${base}`;
+    if (e.combo) {
+      const name = bonusMeta.name || e.combo.replace(/\s+\+\d+$/, '');
+      summary += totalBonus === bonus ? ` + ${name} +${bonus}` : ` + ${name} · серия +${bonus}`;
+    }
+    const streak = playerAttacks ? (e.playerStreakTotalDamage || 0) : (e.aiStreakTotalDamage || 0);
+    const showStreak = streak > 0;
+    const streakMarkup = showStreak ? `<span class="log-streak ${playerAttacks ? 'player' : 'ai'}">Σ${streak}</span>` : '';
+    const pvpMarkup = !playerAttacks && (game.opponent === 'pvp' || game.opponent === 'net') ? '<span class="log-pvp">PVP</span>' : '';
+    const damage = e.damage || 0;
+    return `<div class="log-row">
+      <span class="log-idx">#${e.slot}${pvpMarkup}</span>
+      <span class="log-zones">${zoneMarkup(attack)}<span class="log-arrow">→</span>${zoneMarkup(defense)}</span>
+      <span class="log-result ${e.blocked ? 'block' : 'hit'}">${e.blocked ? 'БЛОК' : 'прошёл'}</span>
+      <span class="log-summary-text">${summary}</span>
+      ${streakMarkup}
+      <span class="log-dmg ${damage === 0 ? 'zero' : ''}">${damage}</span>
+    </div>`;
+  };
+
   if (game.phaseLog.length === 0) {
-    l.innerHTML = '<div style="color:#666;text-align:center;padding:16px;font-size:13px">Здесь будет история</div>';
-    if (compact) compact.textContent = 'Здесь будет история';
-    const logSummary0 = document.getElementById('logSummary');
-    if (logSummary0) logSummary0.textContent = '📋 Лог боя';
+    const empty = '<div class="log-empty">Здесь будет история</div>';
+    l.innerHTML = empty;
+    if (compact) compact.innerHTML = empty;
+    if (logSummaryText) logSummaryText.textContent = '📋 Лог боя';
     return;
   }
-  let html = '<table><thead><tr><th>#</th><th>Ты</th><th>AI</th><th>Атак.</th><th>Итог</th><th>Урон</th><th>Формула урона</th></tr></thead><tbody>';
-  for (const e of game.phaseLog) {
-    const pCell = e.playerAction.length === 2 ? e.playerAction.split('').join('+') : e.playerAction;
-    const aCell = e.aiAction.length === 2 ? e.aiAction.split('').join('+') : e.aiAction;
-    const att = e.attacker === 'player' ? 'Ты' : 'AI';
-    let rawParts = (e.aiReasoning || '').split(' | ');
-    let filteredParts = rawParts.filter(p => !p.includes('подозреваю') && !p.includes('игрок в серии и догоняет — жду комбо') && !p.includes('Прогноз'));
-    const first = filteredParts[0] || 'нет явного паттерна';
-    const rest = filteredParts.slice(1).join(' | ');
-    let probsHtml = '';
-    if (e.aiSplit) {
-      probsHtml = `<div style="color:#9b59b6;font-size:10px;font-weight:bold;margin-top:2px">СПЛИТ</div>`;
-    }
-    let dmgFormula = `<b>${e.damage}</b>`;
-    if (e.combo) {
-      const bonus = e.damage - e.baseDamage;
-      dmgFormula = `<b>${e.damage}</b> <span style="color:#666;font-size:10px">(база ${e.baseDamage} + комбо ${bonus})</span><br><span style="color:#f0c040;font-size:10px">${e.combo}</span>`;
-    } else {
-      dmgFormula = `<b>${e.damage}</b> <span style="color:#666;font-size:10px">(база)</span>`;
-    }
-    let totalDamageStr = '';
-    if (game.mode === 'power') {
-      if (e.attacker === 'player') totalDamageStr = `<br><span style="color:#2ecc71;font-size:10px">Σ серия: ${e.playerStreakTotalDamage || 0}</span>`;
-      else totalDamageStr = `<br><span style="color:#e74c3c;font-size:10px">Σ серия: ${e.aiStreakTotalDamage || 0}</span>`;
-    } else if (e.attacker === 'player' && e.playerStreakTotalDamage > 0) totalDamageStr = `<br><span style="color:#2ecc71;font-size:10px">Σ серия: ${e.playerStreakTotalDamage}</span>`;
-    else if (e.attacker === 'ai' && e.aiStreakTotalDamage > 0) totalDamageStr = `<br><span style="color:#e74c3c;font-size:10px">Σ серия: ${e.aiStreakTotalDamage}</span>`;
-    html += `<tr>
-      <td>${e.slot}</td><td>${pCell}</td>
-      <td>${aCell}<span class="reason">💭 ${first}</span>${rest ? `<span class="reason-2">${rest}</span>` : ''}${probsHtml}</td>
-      <td>${att}</td>
-      <td class="${e.blocked ? 'block' : 'hit'}">${e.blocked ? 'БЛОК' : 'прошёл'}</td>
-      <td>${e.damage}</td>
-      <td style="font-size:11px">${dmgFormula}${totalDamageStr}</td>
-    </tr>`;
-  }
-  html += '</tbody></table>';
+
+  let html = '';
+  for (let i = game.phaseLog.length - 1; i >= 0; i--) html += rowMarkup(game.phaseLog[i]);
   l.innerHTML = html;
-  l.scrollTop = l.scrollHeight;
+  l.scrollTop = 0;
 
-  const compactEl = document.getElementById('logCompact');
-  if (compactEl) {
-    const e = game.phaseLog[game.phaseLog.length - 1];
-    const pCell = e.playerAction.length === 2 ? e.playerAction.split('').join('+') : e.playerAction;
-    const aCell = e.aiAction.length === 2 ? e.aiAction.split('').join('+') : e.aiAction;
-    const att = e.attacker === 'player' ? 'Ты' : 'AI';
-    const res = e.blocked ? 'БЛОК' : `-${e.damage}`;
-    const combo = e.combo ? ' комбо' : '';
-    compactEl.textContent = `#${e.slot} ${pCell} vs ${aCell} · ${att} · ${res}${combo}`;
-  }
+  if (compact) compact.innerHTML = rowMarkup(game.phaseLog[game.phaseLog.length - 1]);
 
-  const logSummary = document.getElementById('logSummary');
-  if (logSummary) {
+  if (logSummaryText) {
     const total = game.phaseLog.length;
-    if (total > 1) logSummary.textContent = `📋 Лог боя · ${total} событий (нажми, чтобы раскрыть)`;
-    else if (total === 1) logSummary.textContent = '📋 Лог боя · 1 событие';
-    else logSummary.textContent = '📋 Лог боя';
+    logSummaryText.textContent = `📋 Лог боя · ${total} событий (нажми, чтобы раскрыть)`;
   }
 }
 
