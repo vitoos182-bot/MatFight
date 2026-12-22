@@ -497,16 +497,22 @@ button:disabled{opacity:.35;cursor:not-allowed}
 
 
 /* Power: unchained/resonance visuals */
+#playerFighter { --fighter-color: #4fc3f7; }
+#aiFighter { --fighter-color: #f39c12; }
 @keyframes unchainedPulse {
-  0% { filter: drop-shadow(0 0 0 rgba(255,60,60,0)); }
+  0%,100% { filter: drop-shadow(0 0 0 rgba(255,40,40,0)); }
   50% { filter: drop-shadow(0 0 14px rgba(255,40,40,.95)); }
-  100% { filter: drop-shadow(0 0 0 rgba(255,60,60,0)); }
+}
+@keyframes unchainedStroke {
+  0%,100% { stroke: var(--fighter-color, #f39c12); }
+  50% { stroke: #ff2b2b; }
 }
 @keyframes helplessBlink {
   0%,100% { opacity: 1; filter: grayscale(0); }
   50% { opacity: .45; filter: grayscale(.7); }
 }
 .fighter.unchained-attacker svg { animation: unchainedPulse 1s ease-in-out infinite; }
+.fighter.unchained-attacker svg [stroke] { animation: unchainedStroke 1s ease-in-out infinite; }
 .fighter.unchained-victim svg { animation: helplessBlink .8s ease-in-out infinite; }
 .fighter.unchained-victim .name { opacity: .7; }
 

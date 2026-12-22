@@ -574,15 +574,29 @@ function doPowerAction(type, zone) {
   }, 600);
 }
 
+let lastPowerUnchainedClickAt = 0;
+function myPowerUnchainedState() {
+  const my = isNetMode() ? myNetSide() : 'p1';
+  return my === 'p1'
+    ? { unchained: !!game.powerUnchained, hitsLeft: game.powerHitsLeft || 0, risk: !!game.powerRisk }
+    : { unchained: !!game.aiPowerUnchained, hitsLeft: game.aiPowerHitsLeft || 0, risk: !!game.aiPowerRisk };
+}
 function doPowerAttack(zone) {
-  if (game.mode !== 'power' || game.powerHitsLeft <= 0 || game.powerBusy) return;
+  if (!game || game.mode !== 'power') return;
   if (isNetMode()) {
-    // only owner of unchained can send; server validates
+    // owner-only unchained strike (p1 or p2); server validates pause/turn
+    const st = myPowerUnchainedState();
+    if (!st.unchained || st.hitsLeft <= 0) return;
+    if (Date.now() - lastPowerUnchainedClickAt < 1100) {
+      showNetBanner('⏳ Пауза 1с между ударами Неудержимости', 'error');
+      return;
+    }
+    lastPowerUnchainedClickAt = Date.now();
     sendAction({ kind: 'powerAction', actionType: 'attack', zone });
-    game.powerBusy = true;
     render();
     return;
   }
+  if (game.powerHitsLeft <= 0 || game.powerBusy) return;
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
   const r = powerStrike('player', zone, 1.5);
@@ -623,8 +637,14 @@ function doPowerAttack(zone) {
 }
 
 function doPowerFinish() {
-  if (game.mode !== 'power' || !game.powerUnchained || game.powerHitsLeft > 0) return;
-  if (isNetMode()) { sendAction({ kind: 'powerFinish' }); return; }
+  if (game.mode !== 'power') return;
+  if (isNetMode()) {
+    const st = myPowerUnchainedState();
+    if (!st.unchained || st.hitsLeft > 0 || st.risk) return;
+    sendAction({ kind: 'powerFinish' });
+    return;
+  }
+  if (!game.powerUnchained || game.powerHitsLeft > 0) return;
   game.powerWaitingSide = 'player';
   game.powerUnchained = false;
   game.powerRisk = false;
@@ -636,15 +656,27 @@ function doPowerFinish() {
 }
 
 function doPowerRisk() {
-  if (game.mode !== 'power' || !game.powerUnchained || game.powerHitsLeft > 0) return;
-  if (isNetMode()) { sendAction({ kind: 'powerRisk' }); return; }
+  if (game.mode !== 'power') return;
+  if (isNetMode()) {
+    const st = myPowerUnchainedState();
+    if (!st.unchained || st.hitsLeft > 0 || st.risk) return;
+    sendAction({ kind: 'powerRisk' });
+    return;
+  }
+  if (!game.powerUnchained || game.powerHitsLeft > 0) return;
   game.powerRisk = true;
   renderControls();
 }
 
 function doPowerRiskAttack(zone) {
-  if (game.mode !== 'power' || !game.powerRisk) return;
-  if (isNetMode()) { sendAction({ kind: 'powerAction', actionType: 'attack', zone }); return; }
+  if (game.mode !== 'power') return;
+  if (isNetMode()) {
+    const st = myPowerUnchainedState();
+    if (!st.risk) return;
+    sendAction({ kind: 'powerAction', actionType: 'attack', zone });
+    return;
+  }
+  if (!game.powerRisk) return;
   game.powerWaitingSide = 'player';
   const aiDef = (brain && brain.chooseDefense)
     ? brain.chooseDefense(0, true, game.playerStreak, gameStateArg())
@@ -718,12 +750,9 @@ function updateFighterWaiting(state) {
   pf.classList.remove('unchained-attacker', 'unchained-victim');
   af.classList.remove('unchained-attacker', 'unchained-victim');
   if (state && state.mode === 'power') {
-    // Unchained visual: attacker pulses red, defender helpless
-    const p1Unch = !!(state.powerUnchained && ((state.powerHitsLeft || 0) > 0 || state.powerRisk || (state.powerUnchained && (state.powerHitsLeft || 0) === 0)));
-    const p2Unch = !!(state.aiPowerUnchained && ((state.aiPowerHitsLeft || 0) > 0 || state.aiPowerRisk || (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0)));
-    // active unchained window (including decision/risk) - but spec says pulse while not played 2 strikes; keep during unchained state
-    if (state.powerUnchained) { pf.classList.add('unchained-attacker'); af.classList.add('unchained-victim'); }
-    if (state.aiPowerUnchained) { af.classList.add('unchained-attacker'); pf.classList.add('unchained-victim'); }
+    // Unchained visual: attacker pulses red, defender helpless (only while 2 strikes pending)
+    if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) { pf.classList.add('unchained-attacker'); af.classList.add('unchained-victim'); }
+    if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) { af.classList.add('unchained-attacker'); pf.classList.add('unchained-victim'); }
     if (state.awaitingNextRound || state.matchOver) return;
     const waiting = state.powerWaitingSide;
     if (waiting === 'p1' || waiting === 'player') pf.classList.add('fighter-waiting');
@@ -1237,7 +1266,7 @@ function updateCatMouse() {
 
 function render() {
   if (game && game.online && window.netState) { renderFromState(window.netState); return; }
-  updateFighterWaiting(null);
+  updateFighterWaiting(game && game.mode === 'power' ? game : null);
   updateHP(); renderLog(); renderControls(); renderAIStats(); renderStrikes(); renderComboStats(); renderHeader(); updateCatMouse();
   syncBackUI();
 }
