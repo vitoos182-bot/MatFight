@@ -494,3 +494,60 @@ button:disabled{opacity:.35;cursor:not-allowed}
   border-color: rgba(255,255,255,.15);
   box-shadow: none;
 }
+
+
+/* Power: unchained/resonance visuals */
+@keyframes unchainedPulse {
+  0% { filter: drop-shadow(0 0 0 rgba(255,60,60,0)); }
+  50% { filter: drop-shadow(0 0 14px rgba(255,40,40,.95)); }
+  100% { filter: drop-shadow(0 0 0 rgba(255,60,60,0)); }
+}
+@keyframes helplessBlink {
+  0%,100% { opacity: 1; filter: grayscale(0); }
+  50% { opacity: .45; filter: grayscale(.7); }
+}
+.fighter.unchained-attacker svg { animation: unchainedPulse 1s ease-in-out infinite; }
+.fighter.unchained-victim svg { animation: helplessBlink .8s ease-in-out infinite; }
+.fighter.unchained-victim .name { opacity: .7; }
+
+.power-controls-disabled .btn-attack,
+.power-controls-disabled .btn-defend,
+.btn-attack:disabled, .btn-defend:disabled {
+  background: transparent !important;
+  color: #fff !important;
+  border: 2px solid #fff !important;
+  opacity: .65;
+  box-shadow: none !important;
+}
+
+@keyframes resonanceShow {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.96); }
+}
+.resonance-banner {
+  position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
+  display: none; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 12px;
+  background: rgba(15, 20, 35, .92); border: 1px solid rgba(255,211,106,.55);
+  z-index: 30; pointer-events: none; color: #ffe8a3;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.resonance-banner.show { display: inline-flex; animation: resonanceShow 1.6s ease forwards; }
+.resonance-text { font-weight: 800; font-size: 13px; letter-spacing: .04em; white-space: nowrap; }
+.resonance-icon svg { display: block; overflow: visible; }
+.ram-left { transform-origin: 50px 30px; animation: ramLeft .8s ease-in-out infinite; }
+.ram-right { transform-origin: 70px 30px; animation: ramRight .8s ease-in-out infinite; }
+.ram-impact { opacity: 0; animation: ramImpact .8s ease-in-out infinite; }
+@keyframes ramLeft { 0%,100% { transform: translateX(0); } 40% { transform: translateX(12px); } 60% { transform: translateX(-4px); } }
+@keyframes ramRight { 0%,100% { transform: translateX(0); } 40% { transform: translateX(-12px); } 60% { transform: translateX(4px); } }
+@keyframes ramImpact { 0%,35%,100% { opacity: 0; } 45%,55% { opacity: 1; } }
+
+/* Unchained strike plaque in log: pop + red fade */
+.log-row.unchained-row .log-action { animation: unchainedPlaque 1s ease-out; display: inline-block; transform-origin: left center; }
+@keyframes unchainedPlaque {
+  0% { transform: scale(3); color: #ff3b3b; text-shadow: 0 0 10px rgba(255,60,60,.8); }
+  25% { transform: scale(1); color: #ff3b3b; text-shadow: 0 0 8px rgba(255,60,60,.6); }
+  100% { transform: scale(1); color: inherit; text-shadow: none; }
+}

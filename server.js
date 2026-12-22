@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { WebSocketServer } = require('ws');
 const Rules = require('./shared/rules');
+const Power = require('./shared/power');
 
 const AI_MEMORY_PATH = path.join(__dirname, 'ai_memory.json');
 const LOGS_PATH = path.join(__dirname, 'logs.json');
@@ -92,7 +93,7 @@ function cleanupRoom(roomId, reason) {
 }
 
 function createGameState(mode) {
-  const hp = mode === 'hardcore' ? Rules.HP_HARDCORE : Rules.HP_CLASSIC;
+  const hp = mode === 'hardcore' ? Rules.HP_HARDCORE : (mode === 'power' ? 300 : Rules.HP_CLASSIC);
   return {
     mode,
     playerHP: hp,
@@ -122,6 +123,22 @@ function createGameState(mode) {
     playerCombos: {},
     aiCombos: {},
     showCatMouse: false,
+    // power
+    playerPower: 0,
+    aiPower: 0,
+    powerUnchained: false,
+    powerHitsLeft: 0,
+    powerComboBase: 0,
+    powerRisk: false,
+    aiPowerRisk: false,
+    aiPowerUnchained: false,
+    aiPowerHitsLeft: 0,
+    aiPowerComboBase: 0,
+    powerWaitingSide: null,
+    powerBusy: false,
+    powerPending: { p1: null, p2: null },
+    resonancePending: false,
+    lastUnchainedAt: 0,
   };
 }
 
@@ -225,6 +242,33 @@ function roleToSide(role) { return role === 'p2' ? 'p2' : 'p1'; }
 
 function isActionAllowed(state, role, action) {
   const side = roleToSide(role);
+  if (state.mode === 'power') {
+    if (state.matchOver) return false;
+    if (action.kind === 'powerAction') {
+      const zone = action.zone;
+      const type = action.actionType;
+      if (!Rules.ZONES.includes(zone) || !['attack', 'defend'].includes(type)) return false;
+      // during unchained for someone, only that side can send unchained attacks
+      if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) return side === 'p1';
+      if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) return side === 'p2';
+      // risk resolution step is owner-only
+      if (state.powerRisk) return side === 'p1' && type === 'attack';
+      if (state.aiPowerRisk) return side === 'p2' && type === 'attack';
+      // normal simultaneous turn: one action per side
+      if (!state.powerPending) state.powerPending = { p1: null, p2: null };
+      if (state.powerPending[side]) return false;
+      return true;
+    }
+    if (action.kind === 'powerFinish') {
+      if (side === 'p1') return !!state.powerUnchained && (state.powerHitsLeft || 0) === 0 && !state.powerRisk;
+      return !!state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0 && !state.aiPowerRisk;
+    }
+    if (action.kind === 'powerRisk') {
+      if (side === 'p1') return !!state.powerUnchained && (state.powerHitsLeft || 0) === 0 && !state.powerRisk;
+      return !!state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0 && !state.aiPowerRisk;
+    }
+    return false;
+  }
   if (state.matchOver || state.awaitingNextRound || state.awaitingNextPhase) {
     // allow control actions
     if (action.kind === 'nextPhase' || action.kind === 'nextRound') return true;
@@ -251,10 +295,215 @@ function isActionAllowed(state, role, action) {
   return false;
 }
 
+function sideToKeys(side) {
+  return side === 'p1'
+    ? { hp: 'playerHP', oppHp: 'aiHP', power: 'playerPower', streak: 'playerStreak', unchained: 'powerUnchained', hitsLeft: 'powerHitsLeft', comboBase: 'powerComboBase', risk: 'powerRisk', label: 'player' }
+    : { hp: 'aiHP', oppHp: 'playerHP', power: 'aiPower', streak: 'aiStreak', unchained: 'aiPowerUnchained', hitsLeft: 'aiPowerHitsLeft', comboBase: 'aiPowerComboBase', risk: 'aiPowerRisk', label: 'ai' };
+}
+
+function applyPowerAction(room, role, action) {
+  const state = room.gameState;
+  const side = roleToSide(role);
+  if (!state.powerPending) state.powerPending = { p1: null, p2: null };
+
+  // Unchained: owner makes 2 unanswered strikes (no opponent action)
+  if ((state.powerUnchained && state.powerHitsLeft > 0) || (state.aiPowerUnchained && state.aiPowerHitsLeft > 0)) {
+    const owner = (state.powerUnchained && state.powerHitsLeft > 0) ? 'p1' : 'p2';
+    if (side !== owner) return false;
+    if (action.actionType !== 'attack' || !Rules.ZONES.includes(action.zone)) return false;
+    // pause >= 1s between 1st and 2nd unchained strike
+    if (state.lastUnchainedAt && Date.now() - state.lastUnchainedAt < 1000) return false;
+    const k = sideToKeys(owner);
+    const r = Power.powerStrike(state, k.label, action.zone, 1.5);
+    state[k.comboBase] = (state[k.comboBase] || 0) + r.dmg;
+    state[k.hitsLeft] = Math.max(0, (state[k.hitsLeft] || 0) - 1);
+    state.lastUnchainedAt = Date.now();
+    const logEntry = {
+      slot: state.slot,
+      attacker: k.label,
+      playerAction: owner === 'p1' ? action.zone : '—',
+      aiAction: owner === 'p2' ? action.zone : '—',
+      playerActionType: owner === 'p1' ? 'attack' : 'defend',
+      aiActionType: owner === 'p2' ? 'attack' : 'defend',
+      blocked: false,
+      damage: owner === 'p1' ? r.dmg : 0,
+      baseDamage: r.base,
+      combo: `${r.comboName ? r.comboName + ' ' : ''}НЕУДЕРЖИМОСТЬ ×1.5`,
+      comboMeta: r.comboMeta || null,
+      playerComboMeta: owner === 'p1' ? (r.comboMeta || null) : null,
+      aiComboMeta: owner === 'p2' ? (r.comboMeta || null) : null,
+      aiReasoning: owner === 'p2' ? 'Неудержимость' : 'Неудержимость: оппонент не может ответить',
+      aiProbs: null,
+      aiSplit: false,
+      playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+      playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
+      playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+      powerAIBlocked: false, powerAIDamage: owner === 'p2' ? r.dmg : 0, powerAICombo: owner === 'p2' ? r.comboName : '',
+      unchained: true,
+      unchainedOwner: owner,
+    };
+    state.phaseLog.push(logEntry);
+    state.slot++;
+    if (state[k.hitsLeft] <= 0) {
+      // keep unchained true until finish/risk decision; hitsLeft==0 means decision step
+      state[k.hitsLeft] = 0;
+      state.lastUnchainedAt = 0;
+    }
+    state.powerWaitingSide = owner; // owner to decide finish/risk or next unchained hit
+    if (state.playerHP <= 0 || state.aiHP <= 0) {
+      state.matchOver = true; state.roundOver = true;
+      state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
+    }
+    return true;
+  }
+
+  // Risk decision resolution (attack only) after unchained 2 hits
+  if (state.powerRisk || state.aiPowerRisk) {
+    const owner = state.powerRisk ? 'p1' : 'p2';
+    if (side !== owner) return false;
+    if (action.actionType !== 'attack' || !Rules.ZONES.includes(action.zone)) return false;
+    const k = sideToKeys(owner);
+    // defender is other side, but no input: server chooses random defense (authoritative)
+    const defZone = Rules.ZONES[Math.floor(Math.random() * 3)];
+    const blocked = Power.powerCovered(defZone).includes(action.zone);
+    state[k.risk] = false;
+    if (blocked) {
+      state[k.unchained] = false;
+      state[k.hitsLeft] = 0;
+      state[k.comboBase] = 0;
+      state[k.power] = 0;
+      state[k.streak] = Rules.newStreak();
+      const entry = {
+        slot: state.slot,
+        attacker: owner === 'p1' ? 'ai' : 'player',
+        playerAction: owner === 'p1' ? action.zone : defZone,
+        aiAction: owner === 'p2' ? action.zone : defZone,
+        playerActionType: owner === 'p1' ? 'attack' : 'defend',
+        aiActionType: owner === 'p2' ? 'attack' : 'defend',
+        blocked: true, damage: 0, baseDamage: 0, combo: 'РИСК не удался',
+        aiReasoning: 'Угадал зону при риске',
+        aiProbs: null, aiSplit: false,
+        playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+        playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
+        playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+        unchained: false,
+      };
+      state.phaseLog.push(entry);
+      state.slot++;
+      state.powerWaitingSide = null;
+      state.powerPending = { p1: null, p2: null };
+      return true;
+    }
+    const nextHit = state[k.streak].length + 1;
+    const mult = nextHit >= 5 ? 3 : 2;
+    const r = Power.powerStrike(state, k.label, action.zone, mult);
+    state[k.comboBase] = (state[k.comboBase] || 0) + r.dmg;
+    const entry = {
+      slot: state.slot,
+      attacker: owner === 'p1' ? 'player' : 'ai',
+      playerAction: owner === 'p1' ? action.zone : defZone,
+      aiAction: owner === 'p2' ? action.zone : defZone,
+      playerActionType: owner === 'p1' ? 'attack' : 'defend',
+      aiActionType: owner === 'p2' ? 'attack' : 'defend',
+      blocked: false, damage: owner === 'p1' ? r.dmg : 0, baseDamage: r.base,
+      combo: `${r.comboName ? r.comboName + ' ' : ''}РИСК ×${mult}`,
+      comboMeta: r.comboMeta || null,
+      playerComboMeta: owner === 'p1' ? (r.comboMeta || null) : null,
+      aiComboMeta: owner === 'p2' ? (r.comboMeta || null) : null,
+      aiReasoning: 'Не угадал зону при риске',
+      aiProbs: null, aiSplit: false,
+      playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+      playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
+      playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+      powerAIBlocked: false, powerAIDamage: owner === 'p2' ? r.dmg : 0, powerAICombo: owner === 'p2' ? r.comboName : '',
+      unchained: true,
+      unchainedOwner: owner,
+    };
+    state.phaseLog.push(entry);
+    state.slot++;
+    if (state.playerHP <= 0 || state.aiHP <= 0) {
+      state.matchOver = true; state.roundOver = true;
+      state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
+    }
+    // after successful risk, owner keeps unchained state (can finish/risk again? original local flow kept unchained true)
+    state.powerWaitingSide = owner;
+    return true;
+  }
+
+  // Normal simultaneous action
+  state.powerPending[side] = { type: action.actionType, zone: action.zone };
+  if (!state.powerPending.p1 || !state.powerPending.p2) {
+    state.powerWaitingSide = state.powerPending.p1 ? 'p2' : 'p1';
+    return true;
+  }
+
+  const p1 = state.powerPending.p1;
+  const p2 = state.powerPending.p2;
+  state.powerPending = { p1: null, p2: null };
+  state.resonancePending = false;
+  const res = Power.resolvePowerTurn(state, p1, p2);
+  state.phaseLog.push(res.logEntry);
+  state.slot++;
+  if (res.resonance) {
+    state.resonancePending = true;
+    state.phaseLog.push({
+      slot: state.slot - 1,
+      attacker: 'system',
+      playerAction: '—',
+      aiAction: '—',
+      playerActionType: 'system',
+      aiActionType: 'system',
+      blocked: false,
+      damage: 0,
+      baseDamage: 0,
+      combo: '⚡ РЕЗОНАНС: мощь −50% у обоих',
+      aiReasoning: 'Резонанс',
+      playerHPAfter: state.playerHP,
+      aiHPAfter: state.aiHP,
+      playerStreakTotalDamage: state.playerStreak.totalDamage,
+      aiStreakTotalDamage: state.aiStreak.totalDamage,
+      playerPowerAfter: state.playerPower,
+      aiPowerAfter: state.aiPower,
+      resonance: true,
+    });
+  }
+  // keep resonancePending as set by resolvePowerTurn for this broadcast; client can consume it
+  state.powerWaitingSide = null;
+  if (state.playerHP <= 0 || state.aiHP <= 0) {
+    state.matchOver = true; state.roundOver = true;
+    state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
+  } else {
+    // if someone activated unchained, waiting side is owner
+    if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) state.powerWaitingSide = 'p1';
+    else if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) state.powerWaitingSide = 'p2';
+  }
+  return true;
+}
+
 function applyAction(room, role, action) {
   const state = room.gameState;
   if (!state || !action || typeof action !== 'object') return false;
   if (!isActionAllowed(state, role, action)) return false;
+
+  if (state.mode === 'power') {
+    if (action.kind === 'powerAction') return applyPowerAction(room, role, action);
+    if (action.kind === 'powerFinish') {
+      const side = roleToSide(role);
+      const k = sideToKeys(side);
+      state[k.unchained] = false; state[k.risk] = false; state[k.hitsLeft] = 0; state[k.comboBase] = 0; state[k.power] = 0; state[k.streak] = Rules.newStreak();
+      state.powerPending = { p1: null, p2: null };
+      state.powerWaitingSide = null;
+      return true;
+    }
+    if (action.kind === 'powerRisk') {
+      const side = roleToSide(role);
+      const k = sideToKeys(side);
+      state[k.risk] = true;
+      state.powerWaitingSide = side;
+      return true;
+    }
+    return false;
+  }
 
   if (action.kind === 'nextPhase') { nextPhase(state); return true; }
   if (action.kind === 'nextRound') { nextRound(state); return true; }
@@ -348,11 +597,12 @@ wss.on('connection', (ws) => {
     if (!msg || typeof msg.type !== 'string') return;
 
     if (msg.type === 'create') {
-      const mode = msg.mode === 'hardcore' ? 'hardcore' : 'classic';
+      const mode = msg.mode === 'hardcore' ? 'hardcore' : (msg.mode === 'power' ? 'power' : 'classic');
       let id = makeId();
       while (rooms.has(id)) id = makeId();
       const room = { id, mode, players: [ws], createdAt: Date.now(), gameState: createGameState(mode) };
       if (mode === 'classic') startRound(room.gameState, 1);
+      if (mode === 'power') { room.gameState.currentRound = { number: 1, phases: [], result: null, playerHP: room.gameState.playerHP, aiHP: room.gameState.aiHP }; room.gameState.currentPhase = { number: 1, playerRole: 'attacker', slots: [], playerDamageDealt: 0, aiDamageDealt: 0, playerHPStart: room.gameState.playerHP, aiHPStart: room.gameState.aiHP }; room.gameState.currentRound.phases.push(room.gameState.currentPhase); }
       rooms.set(id, room);
       ws.roomId = id;
       ws.role = 'p1';
@@ -370,6 +620,7 @@ wss.on('connection', (ws) => {
       if (!room.gameState) {
         room.gameState = createGameState(room.mode || 'classic');
         if (room.gameState.mode === 'classic') startRound(room.gameState, 1);
+        if (room.gameState.mode === 'power') { room.gameState.currentRound = { number: 1, phases: [], result: null, playerHP: room.gameState.playerHP, aiHP: room.gameState.aiHP }; room.gameState.currentPhase = { number: 1, playerRole: 'attacker', slots: [], playerDamageDealt: 0, aiDamageDealt: 0, playerHPStart: room.gameState.playerHP, aiHPStart: room.gameState.aiHP }; room.gameState.currentRound.phases.push(room.gameState.currentPhase); }
       }
       room.players.push(ws);
       ws.roomId = roomId;
@@ -383,7 +634,7 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'quickMatch') {
-      const mode = msg.mode === 'hardcore' ? 'hardcore' : 'classic';
+      const mode = msg.mode === 'hardcore' ? 'hardcore' : (msg.mode === 'power' ? 'power' : 'classic');
       let waiting = null;
       for (const r of rooms.values()) {
         if (r.isQuick && r.mode === mode && Array.isArray(r.players) && r.players.length === 1) {
@@ -395,6 +646,7 @@ wss.on('connection', (ws) => {
         if (!waiting.gameState) {
           waiting.gameState = createGameState(waiting.mode || 'classic');
           if (waiting.gameState.mode === 'classic') startRound(waiting.gameState, 1);
+          if (waiting.gameState.mode === 'power') { waiting.gameState.currentRound = { number: 1, phases: [], result: null, playerHP: waiting.gameState.playerHP, aiHP: waiting.gameState.aiHP }; waiting.gameState.currentPhase = { number: 1, playerRole: 'attacker', slots: [], playerDamageDealt: 0, aiDamageDealt: 0, playerHPStart: waiting.gameState.playerHP, aiHPStart: waiting.gameState.aiHP }; waiting.gameState.currentRound.phases.push(waiting.gameState.currentPhase); }
         }
         waiting.players.push(ws);
         ws.roomId = waiting.id;
@@ -410,6 +662,7 @@ wss.on('connection', (ws) => {
       while (rooms.has(id)) id = makeId();
       const room = { id, mode, players: [ws], createdAt: Date.now(), gameState: createGameState(mode), isQuick: true };
       if (mode === 'classic') startRound(room.gameState, 1);
+      if (mode === 'power') { room.gameState.currentRound = { number: 1, phases: [], result: null, playerHP: room.gameState.playerHP, aiHP: room.gameState.aiHP }; room.gameState.currentPhase = { number: 1, playerRole: 'attacker', slots: [], playerDamageDealt: 0, aiDamageDealt: 0, playerHPStart: room.gameState.playerHP, aiHPStart: room.gameState.aiHP }; room.gameState.currentRound.phases.push(room.gameState.currentPhase); }
       rooms.set(id, room);
       ws.roomId = id;
       ws.role = 'p1';

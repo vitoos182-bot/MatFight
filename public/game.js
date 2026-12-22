@@ -445,6 +445,20 @@ function showTurnSwitch(direction = 'cw') {
   el._hideTimer = setTimeout(() => el.classList.remove('show', 'ccw'), 1000);
 }
 
+let _resonanceShownAt = 0;
+function showResonanceBanner() {
+  const now = Date.now();
+  if (now - _resonanceShownAt < 1500) return;
+  _resonanceShownAt = now;
+  const el = document.getElementById('resonanceBanner');
+  if (!el) return;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(el._hideTimer);
+  el._hideTimer = setTimeout(() => el.classList.remove('show'), 1600);
+}
+
 function gameStateArg() {
   return {
     playerHP: game.playerHP, aiHP: game.aiHP,
@@ -531,6 +545,15 @@ function doPowerAction(type, zone) {
   if (!game || game.mode !== 'power') return;
   if (game.awaitingNextRound || game.powerBusy) return;
   if (game.powerHitsLeft > 0 || game.powerUnchained) return;
+  if (isNetMode()) {
+    // simultaneous turn: send once and wait
+    if (game.powerWaitingSide && game.powerWaitingSide !== myNetSide()) return;
+    sendAction({ kind: 'powerAction', actionType: type, zone });
+    game.powerWaitingSide = myNetSide();
+    game.powerBusy = true;
+    render();
+    return;
+  }
   const activeGame = game;
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
@@ -551,6 +574,13 @@ function doPowerAction(type, zone) {
 
 function doPowerAttack(zone) {
   if (game.mode !== 'power' || game.powerHitsLeft <= 0 || game.powerBusy) return;
+  if (isNetMode()) {
+    // only owner of unchained can send; server validates
+    sendAction({ kind: 'powerAction', actionType: 'attack', zone });
+    game.powerBusy = true;
+    render();
+    return;
+  }
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
   const r = powerStrike('player', zone, 1.5);
@@ -592,6 +622,7 @@ function doPowerAttack(zone) {
 
 function doPowerFinish() {
   if (game.mode !== 'power' || !game.powerUnchained || game.powerHitsLeft > 0) return;
+  if (isNetMode()) { sendAction({ kind: 'powerFinish' }); return; }
   game.powerWaitingSide = 'player';
   game.powerUnchained = false;
   game.powerRisk = false;
@@ -604,12 +635,14 @@ function doPowerFinish() {
 
 function doPowerRisk() {
   if (game.mode !== 'power' || !game.powerUnchained || game.powerHitsLeft > 0) return;
+  if (isNetMode()) { sendAction({ kind: 'powerRisk' }); return; }
   game.powerRisk = true;
   renderControls();
 }
 
 function doPowerRiskAttack(zone) {
   if (game.mode !== 'power' || !game.powerRisk) return;
+  if (isNetMode()) { sendAction({ kind: 'powerAction', actionType: 'attack', zone }); return; }
   game.powerWaitingSide = 'player';
   const aiDef = (brain && brain.chooseDefense)
     ? brain.chooseDefense(0, true, game.playerStreak, gameStateArg())
@@ -680,7 +713,15 @@ function updateFighterWaiting(state) {
   if (!pf || !af) return;
   pf.classList.remove('fighter-waiting');
   af.classList.remove('fighter-waiting');
+  pf.classList.remove('unchained-attacker', 'unchained-victim');
+  af.classList.remove('unchained-attacker', 'unchained-victim');
   if (state && state.mode === 'power') {
+    // Unchained visual: attacker pulses red, defender helpless
+    const p1Unch = !!(state.powerUnchained && ((state.powerHitsLeft || 0) > 0 || state.powerRisk || (state.powerUnchained && (state.powerHitsLeft || 0) === 0)));
+    const p2Unch = !!(state.aiPowerUnchained && ((state.aiPowerHitsLeft || 0) > 0 || state.aiPowerRisk || (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0)));
+    // active unchained window (including decision/risk) - but spec says pulse while not played 2 strikes; keep during unchained state
+    if (state.powerUnchained) { pf.classList.add('unchained-attacker'); af.classList.add('unchained-victim'); }
+    if (state.aiPowerUnchained) { af.classList.add('unchained-attacker'); pf.classList.add('unchained-victim'); }
     if (state.awaitingNextRound || state.matchOver) return;
     const waiting = state.powerWaitingSide;
     if (waiting === 'p1' || waiting === 'player') pf.classList.add('fighter-waiting');
@@ -733,6 +774,18 @@ function isMyNetTurn() {
   if (!isNetMode() || !window.netState) return false;
   const st = window.netState;
   const me = myNetSide();
+  if (st.mode === 'power') {
+    if (st.matchOver) return false;
+    // unchained/risk: only owner acts
+    if ((st.powerUnchained && (st.powerHitsLeft || 0) > 0) || (st.powerRisk && st.powerUnchained)) return me === 'p1';
+    if ((st.aiPowerUnchained && (st.aiPowerHitsLeft || 0) > 0) || (st.aiPowerRisk && st.aiPowerUnchained)) return me === 'p2';
+    if (st.powerUnchained && (st.powerHitsLeft || 0) === 0) return me === 'p1';
+    if (st.aiPowerUnchained && (st.aiPowerHitsLeft || 0) === 0) return me === 'p2';
+    // simultaneous: can act if not submitted yet
+    const pending = st.powerPending || {};
+    const myKey = me;
+    return !pending[myKey];
+  }
   if (st.awaitingInitiative) return me === 'p1';
   if (st.awaitingNextPhase) return true;
   if (st.awaitingNextRound) return true;
@@ -1132,6 +1185,24 @@ function renderFromState(state) {
   game.comboStats = state.comboStats || {};
   game.playerCombos = normalizeComboCounts(state.playerCombos);
   game.aiCombos = normalizeComboCounts(state.aiCombos);
+  // power state
+  if (state.mode === 'power') {
+    game.playerPower = Number(state.playerPower || 0);
+    game.aiPower = Number(state.aiPower || 0);
+    game.powerUnchained = !!state.powerUnchained;
+    game.powerHitsLeft = Number(state.powerHitsLeft || 0);
+    game.powerComboBase = Number(state.powerComboBase || 0);
+    game.powerRisk = !!state.powerRisk;
+    game.aiPowerRisk = !!state.aiPowerRisk;
+    game.aiPowerUnchained = !!state.aiPowerUnchained;
+    game.aiPowerHitsLeft = Number(state.aiPowerHitsLeft || 0);
+    game.aiPowerComboBase = Number(state.aiPowerComboBase || 0);
+    game.powerPending = state.powerPending || { p1: null, p2: null };
+    game.powerWaitingSide = state.powerWaitingSide || null;
+    game.powerBusy = false;
+    // show resonance banner once when flag present
+    if (state.resonancePending) showResonanceBanner();
+  }
   game.powerWaitingSide = state.powerWaitingSide || null;
   game.showCatMouse = state.mode === 'hardcore' && !!state.showCatMouse;
 
@@ -1369,11 +1440,21 @@ function renderLog() {
   const zoneClass = { 'Г': 'g', 'К': 'k', 'Н': 'n' };
   const zoneMarkup = raw => (raw || '').split('').map(ch => `<span class="zone-badge zone-${zoneClass[ch] || 'n'}">${ch}</span>`).join('<span class="zone-plus">+</span>');
   const rowMarkup = e => {
+    if (e && e.resonance) {
+      return `<div class="log-row resonance-row">
+        <span class="log-idx">#${e.slot}</span>
+        <span class="log-zones"><span class="log-summary-text">⚡ Резонанс</span></span>
+        <span class="log-result hit">−50%</span>
+        <span class="log-summary-text">мощь у обоих</span>
+        <span class="log-streak player">P1 ${Math.round(e.playerPowerAfter || 0)}%</span>
+        <span class="log-dmg zero">P2 ${Math.round(e.aiPowerAfter || 0)}%</span>
+      </div>`;
+    }
     const playerAttacks = e.attacker === 'player';
     const attack = playerAttacks ? e.playerAction : e.aiAction;
     const defense = playerAttacks ? e.aiAction : e.playerAction;
     const base = e.baseDamage || 0;
-    const bonusMeta = e.comboMeta || {};
+    const bonusMeta = e.comboMeta || e.playerComboMeta || e.aiComboMeta || {};
     const bonus = Number.isFinite(bonusMeta.bonus) ? bonusMeta.bonus : Math.max(0, (e.damage || 0) - base);
     const totalBonus = Number.isFinite(bonusMeta.totalBonus) ? bonusMeta.totalBonus : bonus;
     let summary = `${base}`;
@@ -1386,7 +1467,8 @@ function renderLog() {
     const streakMarkup = showStreak ? `<span class="log-streak ${playerAttacks ? 'player' : 'ai'}">Σ${streak}</span>` : '';
     const pvpMarkup = !playerAttacks && (game.opponent === 'pvp' || game.opponent === 'net') ? '<span class="log-pvp">PVP</span>' : '';
     const damage = e.damage || 0;
-    return `<div class="log-row">
+    const unchainedClass = e.unchained ? ' unchained-row' : '';
+    return `<div class="log-row${unchainedClass}">
       <span class="log-idx">#${e.slot}${pvpMarkup}</span>
       <span class="log-zones">${zoneMarkup(attack)}<span class="log-arrow">→</span>${zoneMarkup(defense)}</span>
       <span class="log-result ${e.blocked ? 'block' : 'hit'}">${e.blocked ? 'БЛОК' : 'прошёл'}</span>
@@ -1446,11 +1528,15 @@ function renderControls() {
     const pvpBtn = game.mode === 'power'
       ? ''
       : `<button class="btn-mode pvp" onclick="startMode('pvp')">👥 Против Человека (1 комп)</button>`;
-    const netBtn = game.mode === 'power'
+    const netBtn = `<button class="btn-mode" onclick="showNetPanel()">🌐 Играть по сети</button>`;
+    const aiBtn = game.mode === 'power'
       ? ''
-      : `<button class="btn-mode" onclick="showNetPanel()">🌐 Играть по сети</button>`;
-    c.innerHTML = `<div class="prompt">Выбери противника (Правила: ${rulesLabel})</div>
-      <button class="btn-mode" onclick="startMode('ai')">🤖 Против Бота</button>
+      : `<button class="btn-mode" onclick="startMode('ai')">🤖 Против Бота</button>`;
+    const prompt = game.mode === 'power'
+      ? `Power: только сетевой режим`
+      : `Выбери противника (Правила: ${rulesLabel})`;
+    c.innerHTML = `<div class="prompt">${prompt}</div>
+      ${aiBtn}
       ${pvpBtn}
       ${netBtn}
       <button class="btn-mode" style="background:#555" onclick="initGame()">Назад</button>`;
@@ -1505,8 +1591,43 @@ function renderControls() {
     return;
   }
   if (game.mode === 'power') {
-    if (game.powerHitsLeft > 0) {
-      c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ НЕУДЕРЖИМОСТЬ! Осталось ударов: ${game.powerHitsLeft}</div>
+    if (game.awaitingNextRound || game.roundOver || game.matchOver) {
+      const net = isNetMode();
+      const winner = net
+        ? (game.winner === 'p1' ? (myNetSide() === 'p1' ? 'Ты выиграл!' : 'Оппонент выиграл!') : (game.winner === 'p2' ? (myNetSide() === 'p2' ? 'Ты выиграл!' : 'Оппонент выиграл!') : 'Ничья'))
+        : (game.playerHP > 0 ? 'Ты выиграл!' : 'AI выиграл!');
+      c.innerHTML = `<div class="phase-result"><h2>⚡ Power завершён</h2><p>${winner}</p><button class="btn-next" onclick="initGame()">Новый матч</button></div>`;
+      return;
+    }
+    const net = isNetMode();
+    const mySide = net ? myNetSide() : 'p1';
+    const myUnchained = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) > 0) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0);
+    const oppUnchained = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0) : (!!game.powerUnchained && (game.powerHitsLeft || 0) > 0);
+    const myRisk = mySide === 'p1' ? !!game.powerRisk : !!game.aiPowerRisk;
+    const myDecision = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk);
+    const oppDecision = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk) : (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk);
+    const myHitsLeft = mySide === 'p1' ? (game.powerHitsLeft || 0) : (game.aiPowerHitsLeft || 0);
+
+    if (oppUnchained) {
+      c.innerHTML = `<div class="prompt">⚡ Неудержимость оппонента: удар нельзя заблокировать. Жди...</div>
+        <div class="btn-row power-controls-disabled">
+          <button class="btn-attack" disabled>Г</button>
+          <button class="btn-attack" disabled>К</button>
+          <button class="btn-attack" disabled>Н</button>
+        </div>
+        <div class="btn-row power-controls-disabled">
+          <button class="btn-defend" disabled>Г</button>
+          <button class="btn-defend" disabled>К</button>
+          <button class="btn-defend" disabled>Н</button>
+        </div>`;
+      return;
+    }
+    if (oppDecision) {
+      c.innerHTML = `<div class="prompt">⚡ Оппонент решает: закончить серию или рискнуть...</div>`;
+      return;
+    }
+    if (myUnchained) {
+      c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ НЕУДЕРЖИМОСТЬ! Удар ${2 - myHitsLeft + 1}/2 (×1.5)</div>
         <div class="btn-row">
           <button class="btn-attack" onclick="doPowerAttack('Г')">Г</button>
           <button class="btn-attack" onclick="doPowerAttack('К')">К</button>
@@ -1514,21 +1635,26 @@ function renderControls() {
         </div>`;
       return;
     }
-    if (game.powerUnchained) {
-      if (game.powerRisk) {
-        c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ РИСК! Выбери зону удара (×2/×3)</div>
-          <div class="btn-row">
-            <button class="btn-attack" onclick="doPowerRiskAttack('Г')">Удар Г</button>
-            <button class="btn-attack" onclick="doPowerRiskAttack('К')">Удар К</button>
-            <button class="btn-attack" onclick="doPowerRiskAttack('Н')">Удар Н</button>
-          </div>`;
-        return;
-      }
+    if (myRisk) {
+      c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ РИСК! Выбери зону удара (×2/×3)</div>
+        <div class="btn-row">
+          <button class="btn-attack" onclick="doPowerRiskAttack('Г')">Удар Г</button>
+          <button class="btn-attack" onclick="doPowerRiskAttack('К')">Удар К</button>
+          <button class="btn-attack" onclick="doPowerRiskAttack('Н')">Удар Н</button>
+        </div>`;
+      return;
+    }
+    if (myDecision) {
       c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ Мощь накоплена! Продолжить серию?</div>
         <div class="btn-row">
           <button class="btn-panic" onclick="doPowerFinish()">ЗАВЕРШИТЬ (Забрать урон)</button>
           <button class="btn-next" onclick="doPowerRisk()">РИСКНУТЬ (Продолжить)</button>
         </div>`;
+      return;
+    }
+    const waiting = net && game.powerWaitingSide === mySide;
+    if (waiting) {
+      c.innerHTML = `<div class="prompt">⏳ Ход отправлен. Ждём оппонента...</div>`;
       return;
     }
     c.innerHTML = `<div class="prompt">Выбери действие</div>

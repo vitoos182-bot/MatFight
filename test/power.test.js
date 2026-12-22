@@ -158,3 +158,46 @@ test('powerStrike: combo outside 7-slot window is not counted', () => {
   assert.equal(r2.base, 4);
   assert.equal(r2.dmg, 4);
 });
+
+test('resonance: both reach 100% => both drop to 50%, no unchained', () => {
+  const s = makeState();
+  s.playerPower = 100;
+  s.aiPower = 100;
+  const res = Power.powerCheckActivation(s);
+  assert.equal(res.resonance, true);
+  assert.equal(s.playerPower, 50);
+  assert.equal(s.aiPower, 50);
+  assert.equal(s.powerUnchained, false);
+  assert.equal(s.aiPowerUnchained, false);
+  assert.equal(s.powerHitsLeft, 0);
+  assert.equal(s.aiPowerHitsLeft, 0);
+  assert.equal(s.resonancePending, true);
+});
+
+test('unchained strike does not reset defender streak/combo', () => {
+  const s = makeState();
+  s.playerStreak = { zones: ['Г', 'К'], length: 2, totalDamage: 3 };
+  s.aiStreak = { zones: ['Н', 'Г', 'К'], length: 3, totalDamage: 6 };
+  // emulate unanswered unchained strike by player (only attacker state changes)
+  const r = Power.powerStrike(s, 'player', 'Н', 1.5);
+  assert.equal(r.dmg, 5); // (3rd hit base 3) * 1.5 = 4.5 -> 5
+  assert.deepEqual(s.aiStreak, { zones: ['Н', 'Г', 'К'], length: 3, totalDamage: 6 });
+  assert.equal(s.playerStreak.length, 3);
+  assert.equal(s.aiHP, 95);
+});
+
+test('resolvePowerTurn: simultaneous 100% gives resonance entry flag', () => {
+  const s = makeState();
+  s.playerPower = 90;
+  s.aiPower = 90;
+  s.playerStreak = { zones: ['Г'], length: 1, totalDamage: 1 };
+  s.aiStreak = { zones: ['К'], length: 1, totalDamage: 2 };
+  // both defend/attack won't add power except combos; force powers to 100 to test activation path directly
+  s.playerPower = 100;
+  s.aiPower = 100;
+  const res = Power.resolvePowerTurn(s, { type: 'defend', zone: 'Г' }, { type: 'defend', zone: 'К' });
+  assert.equal(res.resonance, true);
+  assert.equal(s.playerPower, 50);
+  assert.equal(s.aiPower, 50);
+  assert.equal(res.logEntry.resonance, true);
+});

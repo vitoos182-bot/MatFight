@@ -132,16 +132,25 @@
   }
 
   function powerCheckActivation(state) {
-    if ((state.playerPower || 0) >= 100 && !state.powerUnchained && (state.powerHitsLeft || 0) === 0 && !state.powerRisk) {
+    const pReady = (state.playerPower || 0) >= 100 && !state.powerUnchained && (state.powerHitsLeft || 0) === 0 && !state.powerRisk;
+    const aReady = (state.aiPower || 0) >= 100 && !state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0 && !state.aiPowerRisk;
+    if (pReady && aReady) {
+      state.playerPower = 50;
+      state.aiPower = 50;
+      state.resonancePending = true;
+      return { resonance: true };
+    }
+    if (pReady) {
       state.powerUnchained = true;
       state.powerHitsLeft = 2;
       state.powerComboBase = state.playerStreak.totalDamage;
     }
-    if ((state.aiPower || 0) >= 100 && !state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0) {
+    if (aReady) {
       state.aiPowerUnchained = true;
       state.aiPowerHitsLeft = 2;
       state.aiPowerComboBase = state.aiStreak.totalDamage;
     }
+    return { resonance: false };
   }
 
   function resolvePowerTurn(state, playerAction, aiAction) {
@@ -181,7 +190,7 @@
       }
     }
 
-    powerCheckActivation(state);
+    const activation = powerCheckActivation(state) || { resonance: false };
 
     const logEntry = {
       slot: state.slot,
@@ -204,8 +213,9 @@
       playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
       playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
       powerAIBlocked: aBlocked, powerAIDamage: aDamage, powerAICombo: aCombo,
+      resonance: !!activation.resonance,
     };
-    return { state, logEntry, pDamage, aDamage, pCombo, aCombo, pBlocked, aBlocked };
+    return { state, logEntry, pDamage, aDamage, pCombo, aCombo, pBlocked, aBlocked, resonance: !!activation.resonance };
   }
 
   return {
