@@ -176,8 +176,16 @@ function startRound(state, n) {
   startPhase(state, 1, 'p1');
 }
 
+function stateForClient(state) {
+  if (!state || state.mode !== 'power' || !state.powerPending) return state;
+  const p = state.powerPending;
+  return Object.assign({}, state, {
+    powerPending: { p1: !!p.p1, p2: !!p.p2 },
+  });
+}
+
 function broadcastState(room) {
-  const payload = { type: 'state', state: room.gameState };
+  const payload = { type: 'state', state: stateForClient(room.gameState) };
   for (const p of room.players) safeSend(p, payload);
 }
 
@@ -305,6 +313,7 @@ function applyPowerAction(room, role, action) {
   const state = room.gameState;
   const side = roleToSide(role);
   if (!state.powerPending) state.powerPending = { p1: null, p2: null };
+  state.resonancePending = false;
 
   // Unchained: owner makes 2 unanswered strikes (no opponent action)
   if ((state.powerUnchained && state.powerHitsLeft > 0) || (state.aiPowerUnchained && state.aiPowerHitsLeft > 0)) {
@@ -349,7 +358,7 @@ function applyPowerAction(room, role, action) {
       state[k.hitsLeft] = 0;
       state.lastUnchainedAt = 0;
     }
-    state.powerWaitingSide = owner; // owner to decide finish/risk or next unchained hit
+    state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1'; // opponent waits while owner acts
     if (state.playerHP <= 0 || state.aiHP <= 0) {
       state.matchOver = true; state.roundOver = true;
       state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
@@ -426,14 +435,14 @@ function applyPowerAction(room, role, action) {
       state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
     }
     // after successful risk, owner keeps unchained state (can finish/risk again? original local flow kept unchained true)
-    state.powerWaitingSide = owner;
+    state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1';
     return true;
   }
 
   // Normal simultaneous action
   state.powerPending[side] = { type: action.actionType, zone: action.zone };
   if (!state.powerPending.p1 || !state.powerPending.p2) {
-    state.powerWaitingSide = state.powerPending.p1 ? 'p2' : 'p1';
+    state.powerWaitingSide = side; // submitter waits for opponent
     return true;
   }
 
@@ -473,9 +482,9 @@ function applyPowerAction(room, role, action) {
     state.matchOver = true; state.roundOver = true;
     state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
   } else {
-    // if someone activated unchained, waiting side is owner
-    if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) state.powerWaitingSide = 'p1';
-    else if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) state.powerWaitingSide = 'p2';
+    // if someone activated unchained, the other side waits
+    if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) state.powerWaitingSide = 'p2';
+    else if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) state.powerWaitingSide = 'p1';
   }
   return true;
 }
@@ -499,7 +508,7 @@ function applyAction(room, role, action) {
       const side = roleToSide(role);
       const k = sideToKeys(side);
       state[k.risk] = true;
-      state.powerWaitingSide = side;
+      state.powerWaitingSide = side === 'p1' ? 'p2' : 'p1';
       return true;
     }
     return false;
@@ -608,7 +617,7 @@ wss.on('connection', (ws) => {
       ws.role = 'p1';
       cancelCleanup(id);
       safeSend(ws, { type: 'created', roomId: id, role: 'p1', mode });
-      safeSend(ws, { type: 'state', state: room.gameState });
+      safeSend(ws, { type: 'state', state: stateForClient(room.gameState) });
       return;
     }
 
@@ -627,9 +636,9 @@ wss.on('connection', (ws) => {
       ws.role = 'p2';
       cancelCleanup(roomId);
       safeSend(ws, { type: 'joined', roomId, role: 'p2', mode: room.mode });
-      safeSend(ws, { type: 'state', state: room.gameState });
+      safeSend(ws, { type: 'state', state: stateForClient(room.gameState) });
       safeSend(room.players[0], { type: 'opponent_joined', roomId, mode: room.mode });
-      safeSend(room.players[0], { type: 'state', state: room.gameState });
+      safeSend(room.players[0], { type: 'state', state: stateForClient(room.gameState) });
       return;
     }
 
@@ -653,9 +662,9 @@ wss.on('connection', (ws) => {
         ws.role = 'p2';
         cancelCleanup(waiting.id);
         safeSend(ws, { type: 'quickMatched', roomId: waiting.id, role: 'p2', mode: waiting.mode });
-        safeSend(ws, { type: 'state', state: waiting.gameState });
+        safeSend(ws, { type: 'state', state: stateForClient(waiting.gameState) });
         safeSend(waiting.players[0], { type: 'quickMatched', roomId: waiting.id, role: 'p1', mode: waiting.mode });
-        safeSend(waiting.players[0], { type: 'state', state: waiting.gameState });
+        safeSend(waiting.players[0], { type: 'state', state: stateForClient(waiting.gameState) });
         return;
       }
       let id = makeId();
@@ -668,7 +677,7 @@ wss.on('connection', (ws) => {
       ws.role = 'p1';
       cancelCleanup(id);
       safeSend(ws, { type: 'created', roomId: id, role: 'p1', mode, waiting: true, quick: true });
-      safeSend(ws, { type: 'state', state: room.gameState });
+      safeSend(ws, { type: 'state', state: stateForClient(room.gameState) });
       return;
     }
 
@@ -687,7 +696,7 @@ wss.on('connection', (ws) => {
       ws.role = role;
       cancelCleanup(roomId);
       safeSend(ws, { type: 'rejoined', roomId, role, mode: room.mode });
-      safeSend(ws, { type: 'state', state: room.gameState });
+      safeSend(ws, { type: 'state', state: stateForClient(room.gameState) });
       const opp = room.players.find(p => p && p !== ws && p.readyState === 1);
       if (opp) safeSend(opp, { type: 'opponent_reconnected', roomId });
       return;
@@ -701,7 +710,7 @@ wss.on('connection', (ws) => {
       const ok = applyAction(room, ws.role, msg.action);
       if (!ok) {
         safeSend(ws, { type: 'error', message: 'Недопустимый ход' });
-        safeSend(ws, { type: 'state', state: room.gameState });
+        safeSend(ws, { type: 'state', state: stateForClient(room.gameState) });
         return;
       }
       broadcastState(room);

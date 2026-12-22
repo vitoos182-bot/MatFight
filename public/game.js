@@ -544,16 +544,18 @@ function resolvePowerTurn(playerAction, aiAction) {
 function doPowerAction(type, zone) {
   if (!game || game.mode !== 'power') return;
   if (game.awaitingNextRound || game.powerBusy) return;
-  if (game.powerHitsLeft > 0 || game.powerUnchained) return;
   if (isNetMode()) {
-    // simultaneous turn: send once and wait
-    if (game.powerWaitingSide && game.powerWaitingSide !== myNetSide()) return;
+    const my = myNetSide();
+    if (game.powerPending && game.powerPending[my]) return;
+    if (game.powerUnchained || game.powerHitsLeft > 0 || game.aiPowerUnchained || game.aiPowerHitsLeft > 0) return;
     sendAction({ kind: 'powerAction', actionType: type, zone });
-    game.powerWaitingSide = myNetSide();
+    game.powerPending = Object.assign({}, game.powerPending, { [my]: true });
+    game.powerWaitingSide = my;
     game.powerBusy = true;
     render();
     return;
   }
+  if (game.powerHitsLeft > 0 || game.powerUnchained) return;
   const activeGame = game;
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
@@ -918,8 +920,13 @@ function startNetGame() {
   game.awaitingModeSelect = false;
   game.awaitingOpponentSelect = false;
   const role = window.net && window.net.role;
-  document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
-  document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
+  if (window.netState && window.netState.mode === 'power') {
+    document.getElementById('nameP1').textContent = role === 'p2' ? 'Боец 1' : 'Боец 1 (Ты)';
+    document.getElementById('nameP2').textContent = role === 'p2' ? 'Боец 2 (Ты)' : 'Боец 2';
+  } else {
+    document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
+    document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
+  }
   if (window.netState) renderFromState(window.netState);
   else {
     const c = document.getElementById('controls');
@@ -1207,8 +1214,13 @@ function renderFromState(state) {
   game.showCatMouse = state.mode === 'hardcore' && !!state.showCatMouse;
 
   const role = window.net && window.net.role;
-  document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
-  document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
+  if (state.mode === 'power') {
+    document.getElementById('nameP1').textContent = role === 'p2' ? 'Боец 1' : 'Боец 1 (Ты)';
+    document.getElementById('nameP2').textContent = role === 'p2' ? 'Боец 2 (Ты)' : 'Боец 2';
+  } else {
+    document.getElementById('nameP1').textContent = role === 'p2' ? 'Оппонент' : 'Ты';
+    document.getElementById('nameP2').textContent = role === 'p2' ? 'Ты' : 'Оппонент';
+  }
   window.netState = state;
   updateFighterWaiting(state);
 
@@ -1239,8 +1251,40 @@ function renderHeader() {
   if (game.awaitingModeSelect) { hl.textContent = 'Выбор режима'; hc.textContent = '🥊'; hr.textContent = ''; return; }
   if (game.awaitingOpponentSelect) { hl.textContent = game.mode === 'classic' ? 'Slot 7' : (game.mode === 'power' ? 'Power' : 'InitBreaker'); hc.textContent = 'Выбор противника'; hr.textContent = ''; return; }
   if (game.awaitingInitiative) { hl.textContent = 'InitBreaker'; hc.textContent = 'Инициатива'; hr.textContent = `HP ${HP_HARDCORE}`; return; }
+  if (game.mode === 'power' && isNetMode()) {
+    const roomTag = (window.net && window.net.roomId) ? ` • #${window.net.roomId}` : '';
+    hl.textContent = `🌐 Сеть • Power${roomTag}`;
+    hc.textContent = `HP ${game.playerHP} — ${game.aiHP}`;
+    const st = window.netState || {};
+    const me = myNetSide();
+    const pending = Object.assign({}, game.powerPending || {}, st.powerPending || {});
+    const mySubmitted = !!pending[me];
+    const oppSubmitted = !!pending[me === 'p1' ? 'p2' : 'p1'];
+    const pUnch = !!st.powerUnchained;
+    const aUnch = !!st.aiPowerUnchained;
+    const pRisk = !!st.powerRisk;
+    const aRisk = !!st.aiPowerRisk;
+    const pDecision = pUnch && (st.powerHitsLeft || 0) === 0 && !pRisk;
+    const aDecision = aUnch && (st.aiPowerHitsLeft || 0) === 0 && !aRisk;
+    const pActive = (pUnch && !pDecision) || pRisk || pDecision;
+    const aActive = (aUnch && !aDecision) || aRisk || aDecision;
+    if (game.matchOver) hr.textContent = 'Матч завершён';
+    else if (pActive || aActive) hr.textContent = (pActive ? (me === 'p1') : (me === 'p2')) ? '⚔ Твой ход' : '⏳ Ход оппонента';
+    else if (mySubmitted) hr.textContent = '⏳ Ждём оппонента';
+    else if (oppSubmitted) hr.textContent = '⚔ Твой ход';
+    else hr.textContent = '⚔ Твой ход';
+    const pbEl = document.getElementById('powerBars');
+    if (pbEl) {
+      pbEl.style.display = 'flex';
+      document.getElementById('playerPowerFill').style.width = game.playerPower + '%';
+      document.getElementById('playerPowerText').textContent = Math.round(game.playerPower) + '%';
+      document.getElementById('aiPowerFill').style.width = game.aiPower + '%';
+      document.getElementById('aiPowerText').textContent = Math.round(game.aiPower) + '%';
+    }
+    return;
+  }
   if (game.mode === 'power') {
-    hl.textContent = game.opponent === 'net' ? '🌐 Сеть • Power' : 'Power';
+    hl.textContent = 'Power';
     hc.textContent = `HP ${game.playerHP} — ${game.aiHP}`;
     hr.textContent = game.powerPlayerTurn ? '⚔ Твой ход' : '🛡 Ход AI';
     const pbEl = document.getElementById('powerBars');
@@ -1604,8 +1648,8 @@ function renderControls() {
     const myUnchained = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) > 0) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0);
     const oppUnchained = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0) : (!!game.powerUnchained && (game.powerHitsLeft || 0) > 0);
     const myRisk = mySide === 'p1' ? !!game.powerRisk : !!game.aiPowerRisk;
-    const myDecision = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk);
-    const oppDecision = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk) : (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk);
+    const myDecision = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk && !game.aiPowerRisk) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk && !game.powerRisk);
+    const oppDecision = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk && !game.powerRisk) : (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk && !game.aiPowerRisk);
     const myHitsLeft = mySide === 'p1' ? (game.powerHitsLeft || 0) : (game.aiPowerHitsLeft || 0);
 
     if (oppUnchained) {
@@ -1652,7 +1696,8 @@ function renderControls() {
         </div>`;
       return;
     }
-    const waiting = net && game.powerWaitingSide === mySide;
+    const mySubmitted = net && !!(game.powerPending && game.powerPending[mySide]);
+    const waiting = net && (mySubmitted || game.powerWaitingSide === mySide);
     if (waiting) {
       c.innerHTML = `<div class="prompt">⏳ Ход отправлен. Ждём оппонента...</div>`;
       return;
