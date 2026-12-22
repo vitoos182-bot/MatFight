@@ -58,6 +58,47 @@
     state[combosKey][combo.name] = (state[combosKey][combo.name] || 0) + 1;
   }
 
+  function getComboForWindow(state, side, currentZone, maxSlots) {
+    const limit = maxSlots || 7;
+    const items = [];
+    const log = state.phaseLog || [];
+    for (const e of log) {
+      const action = side === 'player' ? e.playerAction : e.aiAction;
+      if (!action) continue;
+      const isDefense = side === 'player'
+        ? (e.playerActionType ? e.playerActionType === 'defend' : (e.attacker === 'ai'))
+        : (e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player'));
+      const blocked = !!e.blocked && (
+        (side === 'player' && e.attacker === 'player') ||
+        (side === 'ai' && e.attacker === 'ai')
+      );
+      items.push({ zone: action, isDefense, blocked });
+    }
+    items.push({ zone: currentZone, isDefense: false, blocked: false });
+    const slice = items.slice(-limit);
+
+    const zones = [];
+    const atkIdxs = [];
+    for (let i = 0; i < slice.length; i++) {
+      const item = slice[i];
+      if (item.blocked) {
+        zones.length = 0;
+        atkIdxs.length = 0;
+        continue;
+      }
+      if (item.isDefense) continue;
+      zones.push(item.zone);
+      atkIdxs.push(i);
+    }
+    const combo = zones.length >= 2 ? Rules.checkCombo(zones) : null;
+    if (!combo || !combo.length || atkIdxs.length < combo.length) return null;
+    const comboIdxs = atkIdxs.slice(-combo.length);
+    const first = comboIdxs[0];
+    const last = comboIdxs[comboIdxs.length - 1];
+    if (last - first + 1 > limit) return null;
+    return combo;
+  }
+
   function powerStrike(state, side, zone, multiplier) {
     const streak = side === 'player' ? state.playerStreak : state.aiStreak;
     streak.length += 1;
@@ -65,7 +106,7 @@
     if (base === 1 && zone === 'К') base = 2;
     let dmg = base;
     streak.zones.push(zone);
-    const combo = Rules.checkCombo(streak.zones);
+    const combo = getComboForWindow(state, side, zone, 7);
     let comboName = '', comboPower = 0, comboMeta = null;
     if (combo) {
       const bonus = combo.bonus;

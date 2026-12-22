@@ -91,3 +91,70 @@ test('risk scenario: covered defense blocks, miss deals multiplied damage', () =
   assert.equal(r.dmg, 8); // (4th hit base 4) * 2
   assert.equal(s.aiHP, 92);
 });
+
+test('powerStrike: records Молот/Зеркало (clean name, stats)', () => {
+  const s = makeState();
+  // Молот: X X Y Y => Г Г К К
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s.playerStreak = { zones: ['Г', 'Г', 'К'], length: 3, totalDamage: 6 };
+  const r = Power.powerStrike(s, 'player', 'К', 1);
+  assert.equal(r.comboMeta.name, 'Молот');
+  assert.equal(r.comboName, 'Молот +4');
+  assert.equal(s.playerCombos['Молот'], 1);
+  assert.equal(s.comboStats['Ты: Молот'].count, 1);
+
+  const s2 = makeState();
+  // Зеркало: X Y Y X => Г К К Г
+  s2.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s2.playerStreak = { zones: ['Г', 'К', 'К'], length: 3, totalDamage: 4 };
+  const r2 = Power.powerStrike(s2, 'player', 'Г', 1);
+  assert.equal(r2.comboMeta.name, 'Зеркало');
+  assert.equal(r2.comboName, 'Зеркало +3');
+  assert.equal(s2.playerCombos['Зеркало'], 1);
+  assert.equal(s2.comboStats['Ты: Зеркало'].count, 1);
+});
+
+test('powerStrike: combo outside 7-slot window is not counted', () => {
+  const s = makeState();
+  // 3 previous attack slots + current = 4; Качели fully inside 7-slot window
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+  ];
+  s.playerStreak = { zones: ['Г', 'Н', 'Г'], length: 3, totalDamage: 6 };
+  const ok = Power.powerStrike(s, 'player', 'Н', 1);
+  assert.equal(ok.comboMeta.name, 'Качели');
+  assert.equal(s.playerCombos['Качели'], 1);
+
+  // First attack of Качели is pushed out of 7-slot window.
+  // 7 prior log entries + current = 8; slice(-7) drops the first Г.
+  const s2 = makeState();
+  s2.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false }, // pushed out of 7
+    { attacker: 'ai', playerAction: 'ГК', playerActionType: 'defend', blocked: false },
+    { attacker: 'ai', playerAction: 'ГК', playerActionType: 'defend', blocked: false },
+    { attacker: 'ai', playerAction: 'ГК', playerActionType: 'defend', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'ai', playerAction: 'КН', playerActionType: 'defend', blocked: false },
+  ];
+  // full streak would be Качели (Г-Н-Г-Н), but first Г is outside visible 7 slots
+  s2.playerStreak = { zones: ['Г', 'Н', 'Г'], length: 3, totalDamage: 6 };
+  const r2 = Power.powerStrike(s2, 'player', 'Н', 1);
+  assert.equal(r2.comboMeta, null);
+  assert.equal(r2.comboName, '');
+  assert.equal(s2.playerCombos['Качели'], undefined);
+  assert.equal(s2.comboStats['Ты: Качели'], undefined);
+  // damage is base only (no combo bonus)
+  assert.equal(r2.base, 4);
+  assert.equal(r2.dmg, 4);
+});
