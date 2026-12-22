@@ -1379,8 +1379,8 @@ function renderStrikes() {
     const aIsDefense = e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player');
     const pMeta = !pIsDefense ? (e.playerComboMeta || (e.attacker === 'player' ? e.comboMeta : null)) : null;
     const aMeta = !aIsDefense ? (e.aiComboMeta || (e.attacker === 'ai' ? e.comboMeta : null)) : null;
-    if (pAction) playerStrikes.push({ raw: pAction, blocked: e.blocked && e.attacker === 'player', isDefense: pIsDefense, unchained: !!e.unchained && e.attacker === 'player', comboMeta: pMeta || null });
-    if (aAction) aiStrikes.push({ raw: aAction, blocked: e.blocked && e.attacker === 'ai', isDefense: aIsDefense, unchained: !!e.unchained && e.attacker === 'ai', comboMeta: aMeta || null });
+    if (pAction && pAction !== '—') playerStrikes.push({ raw: pAction, blocked: e.blocked && e.attacker === 'player', isDefense: pIsDefense, unchained: !!e.unchained && e.attacker === 'player', comboMeta: pMeta || null });
+    if (aAction && aAction !== '—') aiStrikes.push({ raw: aAction, blocked: e.blocked && e.attacker === 'ai', isDefense: aIsDefense, unchained: !!e.unchained && e.attacker === 'ai', comboMeta: aMeta || null });
   }
   const pSlice = playerStrikes.slice(-MAX_STRIKE_SLOTS);
   const aSlice = aiStrikes.slice(-MAX_STRIKE_SLOTS);
@@ -1602,11 +1602,9 @@ function renderControls() {
       ? ''
       : `<button class="btn-mode pvp" onclick="startMode('pvp')">👥 Против Человека (1 комп)</button>`;
     const netBtn = `<button class="btn-mode" onclick="showNetPanel()">🌐 Играть по сети</button>`;
-    const aiBtn = game.mode === 'power'
-      ? ''
-      : `<button class="btn-mode" onclick="startMode('ai')">🤖 Против Бота</button>`;
+    const aiBtn = `<button class="btn-mode" onclick="startMode('ai')">🤖 Против бота</button>`;
     const prompt = game.mode === 'power'
-      ? `Power: только сетевой режим`
+      ? 'Power: бот или сеть'
       : `Выбери противника (Правила: ${rulesLabel})`;
     c.innerHTML = `<div class="prompt">${prompt}</div>
       ${aiBtn}

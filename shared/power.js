@@ -64,7 +64,7 @@
     const log = state.phaseLog || [];
     for (const e of log) {
       const action = side === 'player' ? e.playerAction : e.aiAction;
-      if (!action) continue;
+      if (!action || action === '—') continue;
       const isDefense = side === 'player'
         ? (e.playerActionType ? e.playerActionType === 'defend' : (e.attacker === 'ai'))
         : (e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player'));
