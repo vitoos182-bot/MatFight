@@ -521,24 +521,96 @@ function powerCheckActivation() {
   return Power.powerCheckActivation(game);
 }
 
+function syncBrainComboStatsFromEntry(entry) {
+  if (!brain || !brain.stats || !entry) return;
+  if (!brain.stats.comboStats) brain.stats.comboStats = {};
+  const keys = [];
+  if (entry.playerComboMeta) keys.push(`Ты: ${entry.playerComboMeta.name}`);
+  if (entry.aiComboMeta) keys.push(`AI: ${entry.aiComboMeta.name}`);
+  for (const k of keys) {
+    if (game.comboStats && game.comboStats[k]) brain.stats.comboStats[k] = { ...game.comboStats[k] };
+  }
+  if (keys.length) brain.save();
+}
+
 function resolvePowerTurn(playerAction, aiAction) {
   const res = Power.resolvePowerTurn(game, playerAction, aiAction);
   // sync brain stats for any combos that happened this turn
-  if (brain && brain.stats) {
-    if (!brain.stats.comboStats) brain.stats.comboStats = {};
-    const keys = [];
-    if (res.logEntry && res.logEntry.playerComboMeta) keys.push(`Ты: ${res.logEntry.playerComboMeta.name}`);
-    if (res.logEntry && res.logEntry.aiComboMeta) keys.push(`AI: ${res.logEntry.aiComboMeta.name}`);
-    for (const k of keys) {
-      if (game.comboStats && game.comboStats[k]) brain.stats.comboStats[k] = { ...game.comboStats[k] };
-    }
-    if (keys.length) brain.save();
-  }
+  syncBrainComboStatsFromEntry(res.logEntry);
   game.phaseLog.push(res.logEntry);
   if (game.currentPhase) game.currentPhase.slots.push(res.logEntry);
   game.slot++;
   saveLogs();
   return res;
+}
+
+function localAIPowerStrike(activeGame) {
+  if (game !== activeGame || !game || game.mode !== 'power' || game.opponent !== 'ai') return;
+  if (!(game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0)) return;
+  const zone = ZONES[Math.floor(Math.random() * 3)];
+  const r = powerStrike('ai', zone, 1.5);
+  game.aiPowerComboBase += r.dmg;
+  game.aiPowerHitsLeft = Math.max(0, (game.aiPowerHitsLeft || 0) - 1);
+  const logEntry = {
+    slot: game.slot,
+    attacker: 'ai',
+    playerAction: '—',
+    aiAction: zone,
+    playerActionType: 'defend',
+    aiActionType: 'attack',
+    blocked: false,
+    damage: r.dmg,
+    baseDamage: r.base,
+    combo: `${r.comboName ? r.comboName + ' ' : ''}НЕУДЕРЖИМОСТЬ ×1.5`,
+    comboMeta: r.comboMeta || null,
+    playerComboMeta: null,
+    aiComboMeta: r.comboMeta || null,
+    aiReasoning: 'Неудержимость AI: удар без ответа',
+    aiProbs: null,
+    aiSplit: false,
+    playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+    playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
+    playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
+    powerAIBlocked: false, powerAIDamage: r.dmg, powerAICombo: r.comboName,
+    unchained: true,
+  };
+  game.phaseLog.push(logEntry);
+  if (game.currentPhase) game.currentPhase.slots.push(logEntry);
+  game.slot++;
+  syncBrainComboStatsFromEntry(logEntry);
+  saveLogs();
+  if (game.playerHP <= 0) {
+    game.aiPowerUnchained = false; game.aiPowerHitsLeft = 0; game.aiPowerComboBase = 0;
+    game.powerBusy = false;
+    render();
+    setTimeout(() => koWin('ai'), 700);
+    return;
+  }
+  if (game.aiPowerHitsLeft > 0) {
+    game.powerBusy = true;
+    game.powerWaitingSide = 'player';
+    render();
+    setTimeout(() => localAIPowerStrike(activeGame), 1000);
+    return;
+  }
+  game.aiPowerUnchained = false;
+  game.aiPowerHitsLeft = 0;
+  game.aiPowerComboBase = 0;
+  game.aiPower = 0;
+  game.aiStreak = newStreak();
+  game.powerBusy = false;
+  game.powerWaitingSide = null;
+  render();
+}
+
+function maybeRunLocalAIPowerUnchained(activeGame) {
+  if (!game || game !== activeGame || game.mode !== 'power' || game.opponent !== 'ai') return false;
+  if (!(game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0)) return false;
+  game.powerBusy = true;
+  game.powerWaitingSide = 'player';
+  render();
+  setTimeout(() => localAIPowerStrike(activeGame), 450);
+  return true;
 }
 
 function doPowerAction(type, zone) {
@@ -555,7 +627,7 @@ function doPowerAction(type, zone) {
     render();
     return;
   }
-  if (game.powerHitsLeft > 0 || game.powerUnchained) return;
+  if (game.powerHitsLeft > 0 || game.powerUnchained || game.aiPowerUnchained || game.aiPowerHitsLeft > 0) return;
   const activeGame = game;
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
@@ -570,6 +642,7 @@ function doPowerAction(type, zone) {
     game.powerWaitingSide = 'ai';
     game.powerBusy = false;
     if (game.aiHP <= 0 || game.playerHP <= 0) { render(); setTimeout(() => koWin(game.aiHP <= 0 ? 'player' : 'ai'), 700); return; }
+    if (maybeRunLocalAIPowerUnchained(activeGame)) return;
     render();
   }, 600);
 }
