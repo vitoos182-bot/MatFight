@@ -94,6 +94,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .zone-g{background:#c05a17}
 .zone-k{background:#238b45}
 .zone-n{background:#7d3c98}
+.zone-badge.defense-action{background:#2980b9;border:1px solid #3498db;box-sizing:border-box;color:#fff}
 .zone-plus{color:#666;font-size:9px}
 .log-arrow{color:#777;margin:0 2px}
 .log-result{font-size:10px;font-weight:bold}

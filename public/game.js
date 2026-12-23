@@ -1613,7 +1613,10 @@ function renderLog() {
   const compact = document.getElementById('logCompact');
   const logSummaryText = document.getElementById('logSummaryText');
   const zoneClass = { 'Г': 'g', 'К': 'k', 'Н': 'n' };
-  const zoneMarkup = raw => (raw || '').split('').map(ch => `<span class="zone-badge zone-${zoneClass[ch] || 'n'}">${ch}</span>`).join('<span class="zone-plus">+</span>');
+  const zoneMarkup = (raw, isDefense) => (raw || '').split('').filter(ch => ch !== '—' && zoneClass[ch]).map(ch => {
+    const cls = isDefense ? 'defense-action' : `zone-${zoneClass[ch] || 'n'}`;
+    return `<span class="zone-badge ${cls}">${ch}</span>`;
+  }).join('<span class="zone-plus">+</span>');
   const rowMarkup = e => {
     if (e && e.resonance) {
       return `<div class="log-row resonance-row">
@@ -1628,6 +1631,10 @@ function renderLog() {
     const playerAttacks = e.attacker === 'player';
     const attack = playerAttacks ? e.playerAction : e.aiAction;
     const defense = playerAttacks ? e.aiAction : e.playerAction;
+    const pIsDefense = e.playerActionType ? e.playerActionType === 'defend' : (e.attacker === 'ai');
+    const aIsDefense = e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player');
+    const attackIsDefense = playerAttacks ? pIsDefense : aIsDefense;
+    const defenseIsDefense = playerAttacks ? aIsDefense : pIsDefense;
     const base = e.baseDamage || 0;
     const bonusMeta = e.comboMeta || e.playerComboMeta || e.aiComboMeta || {};
     const bonus = Number.isFinite(bonusMeta.bonus) ? bonusMeta.bonus : Math.max(0, (e.damage || 0) - base);
@@ -1643,9 +1650,12 @@ function renderLog() {
     const pvpMarkup = !playerAttacks && (game.opponent === 'pvp' || game.opponent === 'net') ? '<span class="log-pvp">PVP</span>' : '';
     const damage = e.damage || 0;
     const unchainedClass = e.unchained ? ' unchained-row' : '';
+    const attackZones = zoneMarkup(attack, attackIsDefense);
+    const defenseZones = zoneMarkup(defense, defenseIsDefense);
+    const arrow = attackZones && defenseZones ? '<span class="log-arrow">→</span>' : '';
     return `<div class="log-row${unchainedClass}">
       <span class="log-idx">#${e.slot}${pvpMarkup}</span>
-      <span class="log-zones">${zoneMarkup(attack)}<span class="log-arrow">→</span>${zoneMarkup(defense)}</span>
+      <span class="log-zones">${attackZones}${arrow}${defenseZones}</span>
       <span class="log-result ${e.blocked ? 'block' : 'hit'}">${e.blocked ? 'БЛОК' : 'прошёл'}</span>
       <span class="log-summary-text">${summary}</span>
       ${streakMarkup}
@@ -1666,7 +1676,11 @@ function renderLog() {
   l.innerHTML = html;
   l.scrollTop = 0;
 
-  if (compact) compact.innerHTML = rowMarkup(game.phaseLog[game.phaseLog.length - 1]);
+  if (compact) {
+    const last = game.phaseLog[game.phaseLog.length - 1];
+    const prev = game.phaseLog.length > 1 ? game.phaseLog[game.phaseLog.length - 2] : null;
+    compact.innerHTML = rowMarkup(last) + (prev ? rowMarkup(prev) : '');
+  }
 
   if (logSummaryText) {
     const total = game.phaseLog.length;
