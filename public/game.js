@@ -1291,6 +1291,7 @@ function renderFromState(state) {
   game.awaitingNextRound = !!state.awaitingNextRound;
   game.roundOver = !!state.roundOver;
   game.matchOver = !!state.matchOver;
+  game.winner = state.winner || null;
   game.comboStats = state.comboStats || {};
   game.playerCombos = normalizeComboCounts(state.playerCombos);
   game.aiCombos = normalizeComboCounts(state.aiCombos);
@@ -1314,6 +1315,22 @@ function renderFromState(state) {
   }
   game.powerWaitingSide = state.powerWaitingSide || null;
   game.showCatMouse = state.mode === 'hardcore' && !!state.showCatMouse;
+  if (state.mode === 'power' && state.matchOver && !game.netMatchLogFinalized) {
+    game.netMatchLogFinalized = true;
+    const baseLog = game.matchLog || {
+      startedAt: new Date().toISOString(),
+      mode: state.mode,
+      opponent: 'net',
+      rounds: [],
+    };
+    game.matchLog = Object.assign({}, baseLog, state.matchLog || {
+      result: game.winner === 'p1' ? 'player' : (game.winner === 'p2' ? 'ai' : 'draw'),
+    });
+    game.matchLog.matchScore = { ...(state.matchScore || game.matchScore) };
+    game.matchLog.comboStats = game.comboStats;
+    if (!sessionLogs.includes(game.matchLog)) sessionLogs.push(game.matchLog);
+    saveLogs();
+  }
 
   const role = window.net && window.net.role;
   if (state.mode === 'power') {
@@ -1737,10 +1754,25 @@ function renderControls() {
   if (game.mode === 'power') {
     if (game.awaitingNextRound || game.roundOver || game.matchOver) {
       const net = isNetMode();
-      const winner = net
-        ? (game.winner === 'p1' ? (myNetSide() === 'p1' ? 'Ты выиграл!' : 'Оппонент выиграл!') : (game.winner === 'p2' ? (myNetSide() === 'p2' ? 'Ты выиграл!' : 'Оппонент выиграл!') : 'Ничья'))
-        : (game.playerHP > 0 ? 'Ты выиграл!' : 'AI выиграл!');
-      c.innerHTML = `<div class="phase-result"><h2>⚡ Power завершён</h2><p>${winner}</p><button class="btn-next" onclick="initGame()">Новый матч</button></div>`;
+      let finalText;
+      if (net) {
+        let finalWinner = game.winner;
+        if (finalWinner !== 'p1' && finalWinner !== 'p2' && finalWinner !== 'draw') {
+          if (game.playerHP > game.aiHP) finalWinner = 'p1';
+          else if (game.aiHP > game.playerHP) finalWinner = 'p2';
+          else if (game.matchScore.player > game.matchScore.ai) finalWinner = 'p1';
+          else if (game.matchScore.ai > game.matchScore.player) finalWinner = 'p2';
+          else finalWinner = 'draw';
+        }
+        const who = finalWinner === 'draw' ? 'Ничья' : (finalWinner === 'p1' ? 'Боец 1 победил' : 'Боец 2 победил');
+        const mine = finalWinner === 'draw' ? '' : `<p>${finalWinner === myNetSide() ? 'Победа' : 'Поражение'}</p>`;
+        finalText = `<p>${who}</p>${mine}`;
+      } else {
+        finalText = `<p>${game.playerHP > 0 ? 'Ты выиграл!' : 'AI выиграл!'}</p>`;
+      }
+      c.innerHTML = `<div class="phase-result"><h2>⚡ Power завершён</h2>${finalText}
+        <p>Счёт матча: ${game.matchScore.player} — ${game.matchScore.ai}</p>
+        <button class="btn-next" onclick="initGame()">Новый матч</button></div>`;
       return;
     }
     const net = isNetMode();

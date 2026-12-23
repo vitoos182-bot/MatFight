@@ -309,6 +309,31 @@ function sideToKeys(side) {
     : { hp: 'aiHP', oppHp: 'playerHP', power: 'aiPower', streak: 'aiStreak', unchained: 'aiPowerUnchained', hitsLeft: 'aiPowerHitsLeft', comboBase: 'aiPowerComboBase', risk: 'aiPowerRisk', label: 'ai' };
 }
 
+function finalizePowerKO(state) {
+  if (state.playerHP > 0 && state.aiHP > 0) return;
+  state.matchOver = true;
+  state.roundOver = true;
+  const playerDead = state.playerHP <= 0;
+  const aiDead = state.aiHP <= 0;
+  if (playerDead && aiDead) {
+    state.winner = 'draw';
+    if (state.currentRound) state.currentRound.result = 'draw';
+  } else {
+    const winner = aiDead ? 'player' : 'ai';
+    state.winner = winner === 'player' ? 'p1' : 'p2';
+    state.matchScore[winner]++;
+    if (state.currentRound) state.currentRound.result = winner;
+  }
+  state.matchLog = {
+    mode: 'power',
+    result: state.winner === 'p1' ? 'player' : (state.winner === 'p2' ? 'ai' : 'draw'),
+    matchScore: { ...state.matchScore },
+    playerHP: state.playerHP,
+    aiHP: state.aiHP,
+    finishedAt: new Date().toISOString(),
+  };
+}
+
 function applyPowerAction(room, role, action) {
   const state = room.gameState;
   const side = roleToSide(role);
@@ -359,10 +384,7 @@ function applyPowerAction(room, role, action) {
       state.lastUnchainedAt = 0;
     }
     state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1'; // opponent waits while owner acts
-    if (state.playerHP <= 0 || state.aiHP <= 0) {
-      state.matchOver = true; state.roundOver = true;
-      state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
-    }
+    finalizePowerKO(state);
     return true;
   }
 
@@ -430,10 +452,7 @@ function applyPowerAction(room, role, action) {
     };
     state.phaseLog.push(entry);
     state.slot++;
-    if (state.playerHP <= 0 || state.aiHP <= 0) {
-      state.matchOver = true; state.roundOver = true;
-      state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
-    }
+    finalizePowerKO(state);
     // after successful risk, owner keeps unchained state (can finish/risk again? original local flow kept unchained true)
     state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1';
     return true;
@@ -478,10 +497,8 @@ function applyPowerAction(room, role, action) {
   }
   // keep resonancePending as set by resolvePowerTurn for this broadcast; client can consume it
   state.powerWaitingSide = null;
-  if (state.playerHP <= 0 || state.aiHP <= 0) {
-    state.matchOver = true; state.roundOver = true;
-    state.winner = state.playerHP <= 0 ? 'p2' : 'p1';
-  } else {
+  finalizePowerKO(state);
+  if (!state.matchOver) {
     // if someone activated unchained, the other side waits
     if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) state.powerWaitingSide = 'p2';
     else if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) state.powerWaitingSide = 'p1';
@@ -735,15 +752,19 @@ wss.on('connection', (ws) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-  if (!process.env.BOT_TOKEN) {
-    console.log('BOT_TOKEN не задан — Telegram-бот отключён, доступна только веб/сетевая игра.');
-    return;
-  }
-  try {
-    require('./bot');
-  } catch (e) {
-    console.error('Bot failed to start (server continues):', e.message);
-  }
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Server listening on port ${PORT}`);
+    if (!process.env.BOT_TOKEN) {
+      console.log('BOT_TOKEN не задан — Telegram-бот отключён, доступна только веб/сетевая игра.');
+      return;
+    }
+    try {
+      require('./bot');
+    } catch (e) {
+      console.error('Bot failed to start (server continues):', e.message);
+    }
+  });
+}
+
+module.exports = { createGameState, finalizePowerKO, applyPowerAction, stateForClient };
