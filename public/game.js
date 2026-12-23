@@ -1491,13 +1491,17 @@ function renderStrikes() {
     }
     const combo = zones.length >= 2 ? checkCombo(zones) : null;
     let span = null;
+    let comboAtkSet = null;
     if (combo && combo.length && atkIdxs.length >= combo.length) {
       const comboIdxs = atkIdxs.slice(-combo.length);
       const first = comboIdxs[0];
       const last = comboIdxs[comboIdxs.length - 1];
-      if (last - first + 1 <= MAX_STRIKE_SLOTS) span = { first, last };
+      if (last - first + 1 <= MAX_STRIKE_SLOTS) {
+        span = { first, last };
+        comboAtkSet = new Set(comboIdxs);
+      }
     }
-    return { span, combo: span ? combo : null };
+    return { span, combo: span ? combo : null, comboAtkSet };
   };
   const pCombo = comboInfo(pSlice);
   const aCombo = comboInfo(aSlice);
@@ -1527,6 +1531,7 @@ function renderStrikes() {
   const renderSide = (parent, slice, info) => {
     const span = info.span;
     const iconText = info.combo ? (COMBO_ICONS[info.combo.name] || info.combo.icon) : null;
+    const comboAtkSet = info.comboAtkSet || null;
     let block = null;
     let iconPlaced = false;
     for (let i = 0; i < slice.length; i++) {
@@ -1534,6 +1539,7 @@ function renderStrikes() {
       const animate = isLast && !!slice[i].unchained;
       const node = makeStrike(slice[i], animate);
       const inCombo = !!span && i >= span.first && i <= span.last;
+      const isPower = game && game.mode === 'power';
       if (inCombo) {
         if (!block) {
           block = document.createElement('div');
@@ -1548,10 +1554,16 @@ function renderStrikes() {
           }
         }
         block.appendChild(node);
-        if (isLast) node.classList.add('slot-active');
+        if (isPower) {
+          if (!slice[i].isDefense && comboAtkSet && comboAtkSet.has(i)) node.classList.add('slot-active');
+        } else {
+          if (isLast) node.classList.add('slot-active');
+        }
       } else {
         block = null;
-        if (isLast) node.classList.add('slot-active');
+        if (!isPower || !span) {
+          if (isLast) node.classList.add('slot-active');
+        }
         parent.appendChild(node);
       }
     }
