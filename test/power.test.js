@@ -201,3 +201,126 @@ test('resolvePowerTurn: simultaneous 100% gives resonance entry flag', () => {
   assert.equal(s.aiPower, 50);
   assert.equal(res.logEntry.resonance, true);
 });
+
+test('powerStrike: combo bonus added to damage and comboStats.totalDamage (Зеркало/Четверка)', () => {
+  const s = makeState();
+  // Зеркало XYYX: Г К К Г, 4th hit base 4, incremental bonus 3 => 7
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s.playerStreak = { zones: ['Г', 'К', 'К'], length: 3, totalDamage: 6 };
+  const r = Power.powerStrike(s, 'player', 'Г', 1);
+  assert.equal(r.comboMeta.name, 'Зеркало');
+  assert.equal(r.base, 4);
+  assert.equal(r.comboMeta.bonus, 3);
+  assert.equal(r.dmg, 7); // base 4 + bonus 3
+  assert.equal(s.aiHP, 93); // 100 - 7
+  assert.equal(s.comboStats['Ты: Зеркало'].totalDamage, 7);
+
+  const s2 = makeState();
+  // Четверка XXXX: Н Н Н Н, 4th hit base 4, incremental bonus 5 => 9
+  s2.phaseLog = [
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+  ];
+  s2.playerStreak = { zones: ['Н', 'Н', 'Н'], length: 3, totalDamage: 6 };
+  const r2 = Power.powerStrike(s2, 'player', 'Н', 1);
+  assert.equal(r2.comboMeta.name, 'Четверка');
+  assert.equal(r2.base, 4);
+  assert.equal(r2.comboMeta.bonus, 5);
+  assert.equal(r2.dmg, 9); // base 4 + bonus 5
+  assert.equal(s2.aiHP, 91); // 100 - 9
+  assert.equal(s2.comboStats['Ты: Четверка'].totalDamage, 9);
+});
+
+test('powerStrike: epic combo bonus added (Горка/V-combo) and totalDamage includes bonus', () => {
+  const s = makeState();
+  // Горка Н-К-Г-К-Н: 5th hit base 5, incremental bonus 14 (totalBonus 17) => 19
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s.playerStreak = { zones: ['Н', 'К', 'Г', 'К'], length: 4, totalDamage: 10 };
+  const r = Power.powerStrike(s, 'player', 'Н', 1);
+  assert.equal(r.comboMeta.name, 'Горка');
+  assert.equal(r.base, 5);
+  assert.equal(r.comboMeta.bonus, 14);
+  assert.equal(r.comboMeta.totalBonus, 17);
+  assert.equal(r.dmg, 19); // 5 + 14
+  assert.equal(s.aiHP, 81); // 100 - 19
+  assert.equal(s.comboStats['Ты: Горка'].totalDamage, 19);
+
+  const s2 = makeState();
+  // V-combo Г-К-Н-К-Г: 5th hit base 5, incremental bonus 14 (totalBonus 17) => 19
+  s2.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s2.playerStreak = { zones: ['Г', 'К', 'Н', 'К'], length: 4, totalDamage: 10 };
+  const r2 = Power.powerStrike(s2, 'player', 'Г', 1);
+  assert.equal(r2.comboMeta.name, 'V-combo');
+  assert.equal(r2.base, 5);
+  assert.equal(r2.comboMeta.bonus, 14);
+  assert.equal(r2.comboMeta.totalBonus, 17);
+  assert.equal(r2.dmg, 19); // 5 + 14
+  assert.equal(s2.aiHP, 81); // 100 - 19
+  assert.equal(s2.comboStats['Ты: V-combo'].totalDamage, 19);
+});
+
+test('powerStrike: unchained x1.5 uses (base+bonus) and comboStats stores final damage', () => {
+  const s = makeState();
+  // V-combo on 5th hit: base 5, bonus 14 => Math.round((5+14)*1.5)=29
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s.playerStreak = { zones: ['Г', 'К', 'Н', 'К'], length: 4, totalDamage: 10 };
+  const r = Power.powerStrike(s, 'player', 'Г', 1.5);
+  assert.equal(r.comboMeta.name, 'V-combo');
+  assert.equal(r.base, 5);
+  assert.equal(r.comboMeta.bonus, 14);
+  assert.equal(r.dmg, 29);
+  assert.equal(s.aiHP, 71); // 100 - 29
+  assert.equal(s.comboStats['Ты: V-combo'].totalDamage, 29);
+
+  // 6th-hit: base 6, bonus 14 (incremental) => Math.round((6+14)*1.5)=30
+  // (combo name shows totalBonus +17; damage uses incremental bonus per game rules)
+  const s2 = makeState();
+  s2.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s2.playerStreak = { zones: ['Г', 'К', 'Н', 'К'], length: 5, totalDamage: 15 };
+  const r2 = Power.powerStrike(s2, 'player', 'Г', 1.5);
+  assert.equal(r2.base, 6);
+  assert.equal(r2.comboMeta.bonus, 14);
+  assert.equal(r2.dmg, 30); // Math.round((6+14)*1.5)
+  assert.equal(s2.aiHP, 70); // 100 - 30
+  assert.equal(s2.comboStats['Ты: V-combo'].totalDamage, 30);
+});
+
+test('resolvePowerTurn: logEntry.baseDamage is base when combo applies', () => {
+  const s = makeState();
+  s.playerStreak = { zones: ['Г', 'К', 'К'], length: 3, totalDamage: 6 };
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  const res = Power.resolvePowerTurn(s, { type: 'attack', zone: 'Г' }, { type: 'defend', zone: 'Н' });
+  assert.equal(res.pDamage, 7);
+  assert.equal(res.logEntry.damage, 7);
+  assert.equal(res.logEntry.baseDamage, 4);
+  assert.equal(res.logEntry.combo, 'Зеркало +3');
+});

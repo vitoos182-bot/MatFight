@@ -108,15 +108,16 @@
     streak.zones.push(zone);
     const combo = getComboForWindow(state, side, zone, 7);
     let comboName = '', comboPower = 0, comboMeta = null;
+    let comboBonus = 0;
     if (combo) {
-      const bonus = combo.bonus;
-      dmg += bonus;
+      comboBonus = combo.bonus;
+      dmg += comboBonus;
       comboName = `${combo.name} +${combo.totalBonus}`;
       comboPower = powerComboBonus(combo);
       comboMeta = { name: combo.name, length: combo.length, icon: combo.icon, totalBonus: combo.totalBonus, bonus: combo.bonus };
-      recordComboStats(state, side, combo, bonus, dmg);
     }
     dmg = Math.max(1, Math.round(dmg * (multiplier || 1)));
+    if (combo) recordComboStats(state, side, combo, comboBonus, dmg);
     streak.totalDamage += dmg;
     if (side === 'player') {
       state.aiHP = Math.max(0, state.aiHP - dmg);
@@ -201,7 +202,7 @@
       aiActionType: aiAction.type,
       blocked: pBlocked || aBlocked,
       damage: pDamage,
-      baseDamage: pDamage || pBase,
+      baseDamage: pBase,
       combo: pCombo,
       comboMeta: pComboMeta,
       playerComboMeta: pComboMeta,
