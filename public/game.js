@@ -2318,11 +2318,184 @@ async function autoJoinFromLink() {
   }
 }
 
+// ===== Заставка / startAnimation =====
+let _splashAnim = null;
+const _gloveImgCache = {};
+
+function _loadImage(src) {
+  if (_gloveImgCache[src]) return _gloveImgCache[src];
+  _gloveImgCache[src] = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+  return _gloveImgCache[src];
+}
+
+function _gloveToDataUrl(gloveDef) {
+  const vb = (gloveDef && gloveDef.viewBox) || [0,0,980,980];
+  const w = vb[2] || 980, h = vb[3] || 980;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${w}" height="${h}">` +
+    `<path d="${gloveDef.path}" fill="${gloveDef.fill||'#BFE6FF'}" stroke="${gloveDef.stroke||'#fff'}" stroke-width="${gloveDef.strokeWidth||6}" stroke-linejoin="round"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function _lerp(a,b,t){ return a + (b-a)*t; }
+function _lerpPose(p0,p1,t){
+  const out = {};
+  for (const k of Object.keys(p0||{})){
+    const a=p0[k], b=(p1&&p1[k])||a;
+    out[k] = { x: _lerp(a.x,b.x,t), y: _lerp(a.y,b.y,t) };
+  }
+  return out;
+}
+function _samplePose(keyframes, frame){
+  if (!keyframes || !keyframes.length) return null;
+  if (frame <= keyframes[0].frame) return keyframes[0].pose;
+  for (let i=0;i<keyframes.length-1;i++){
+    const a=keyframes[i], b=keyframes[i+1];
+    if (frame >= a.frame && frame <= b.frame){
+      const span = Math.max(1, b.frame - a.frame);
+      const t = (frame - a.frame) / span;
+      const e = t*t*(3-2*t); // ease
+      return _lerpPose(a.pose, b.pose, e);
+    }
+  }
+  return keyframes[keyframes.length-1].pose;
+}
+
+function _drawStartFrame(ctx, data, frame, images){
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  ctx.clearRect(0,0,W,H);
+  // ground shadow
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  ctx.beginPath(); ctx.ellipse(W*0.5, H*0.86, 86, 14, 0, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  const pose = _samplePose(data.clips.startAnimation.keyframes, frame);
+  if (!pose) return;
+  const r = (data.render || {});
+  const sx = r.skeletonScale || 1, ox = r.offsetX || 0, oy = r.offsetY || 0;
+  const col = (r.colors && r.colors.body) || '#4fc3f7';
+  const P = (name) => ({ x: pose[name].x * sx + ox, y: pose[name].y * sx + oy });
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = col;
+  ctx.fillStyle = 'none';
+  ctx.lineWidth = 5;
+
+  const head = P('head'), sh = P('sh'), hip = P('hip');
+  const elL = P('el_l'), haL = P('ha_l'), elR = P('el_r'), haR = P('ha_r');
+  const knL = P('kn_l'), ftL = P('ft_l'), knR = P('kn_r'), ftR = P('ft_r');
+
+  // torso
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(hip.x, hip.y); ctx.stroke();
+  // head
+  ctx.beginPath(); ctx.arc(head.x, head.y, 20*sx, 0, Math.PI*2); ctx.stroke();
+  // arms
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(elL.x, elL.y); ctx.lineTo(haL.x, haL.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(elR.x, elR.y); ctx.lineTo(haR.x, haR.y); ctx.stroke();
+  // legs
+  ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(knL.x, knL.y); ctx.lineTo(ftL.x, ftL.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(knR.x, knR.y); ctx.lineTo(ftR.x, ftR.y); ctx.stroke();
+
+  function drawGlove(side, hand){
+    const def = data.gloves && data.gloves[side];
+    const par = data.gloveParams && data.gloveParams[side];
+    const img = images[side];
+    if (!def || !par || !img) return;
+    const targetW = 72; // demo
+    const baseScale = targetW / ((def.viewBox && def.viewBox[2]) || 980);
+    const s = baseScale * (par.scale || 1);
+    ctx.save();
+    ctx.translate(hand.x + (par.x||0) * 0.35, hand.y + (par.y||0) * 0.35);
+    ctx.rotate(((par.rot||0) * Math.PI) / 180);
+    ctx.scale(par.flipX ? -s : s, par.flipY ? -s : s);
+    // pivot at cuff (bottom-center)
+    const w = (def.viewBox && def.viewBox[2]) || 980;
+    const h = (def.viewBox && def.viewBox[3]) || 980;
+    ctx.drawImage(img, -w/2, -h*0.82, w, h);
+    ctx.restore();
+  }
+  drawGlove('L', haL);
+  drawGlove('R', haR);
+  ctx.restore();
+}
+
+async function showStartSplash() {
+  const splash = document.getElementById('splash');
+  const canvas = document.getElementById('splashCanvas');
+  const fill = document.getElementById('splashHpFill');
+  const text = document.getElementById('splashHpText');
+  const skipBtn = document.getElementById('splashSkip');
+  if (!splash || !canvas) return;
+
+  let data = null;
+  try {
+    const res = await fetch('start-animation.json', { cache: 'no-store' });
+    if (res.ok) data = await res.json();
+  } catch (_) {}
+  if (!data || !data.clips) { splash.classList.add('hidden'); splash.style.display = 'none'; return; }
+  // rename/use idle as startAnimation
+  if (!data.clips.startAnimation && data.clips.idle) data.clips.startAnimation = data.clips.idle;
+  if (!data.clips.startAnimation) { splash.classList.add('hidden'); splash.style.display = 'none'; return; }
+
+  const images = {};
+  images.L = await _loadImage(_gloveToDataUrl(data.gloves.L));
+  images.R = await _loadImage(_gloveToDataUrl(data.gloves.R));
+
+  splash.classList.remove('hidden');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) { splash.classList.add('hidden'); splash.style.display = 'none'; return; }
+  const duration = 2500;
+  const start = performance.now();
+  let stopped = false;
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (stopped) return;
+      stopped = true;
+      if (_splashAnim) { cancelAnimationFrame(_splashAnim); _splashAnim = null; }
+      fill.style.width = '100%';
+      text.textContent = '100 / 100';
+      _drawStartFrame(ctx, data, (data.clips.startAnimation.durationFrames || 45), images);
+      splash.classList.add('hidden');
+      setTimeout(() => { splash.style.display = 'none'; resolve(); }, 480);
+    };
+
+    skipBtn.onclick = finish;
+
+    const srcDuration = (data.clips.startAnimation.durationFrames || 45);
+    const tick = (now) => {
+      if (stopped) return;
+      const t = Math.min(1, (now - start) / duration);
+      const frame = t * srcDuration;
+      const hp = Math.round(t * 100);
+      fill.style.width = hp + '%';
+      text.textContent = hp + ' / 100';
+      _drawStartFrame(ctx, data, frame, images);
+      if (t < 1) {
+        _splashAnim = requestAnimationFrame(tick);
+      } else {
+        setTimeout(finish, 120);
+      }
+    };
+    _splashAnim = requestAnimationFrame(tick);
+    // safety
+    setTimeout(() => { if (!stopped) finish(); }, duration + 700);
+  });
+}
+
 (async () => {
   applyPlatformClass();
   brain = new AIBrain();
   await brain.load();
   await loadLogs();
+  await showStartSplash();
   initGame();
   await autoJoinFromLink();
   if (window.netApi && window.netApi.onNetEvent) {
