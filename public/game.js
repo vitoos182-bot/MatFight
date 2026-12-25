@@ -2542,11 +2542,82 @@ async function initFighterGloves() {
   requestAnimationFrame(draw);
 }
 
+let _splashRaf = null;
+
+function _renderSplashPose(pose) {
+  if (!pose) return;
+  const opts = { scale: 1.0, ox: 70, oy: 20 };
+  renderFighterBody('splashPlayerBody', pose, opts, '#4FC3FF', false);
+  renderFighterBody('splashAiBody', pose, opts, '#FFB347', true);
+  renderFighterGloves('splashPlayerGloves', pose, opts, false);
+  renderFighterGloves('splashAiGloves', pose, opts, true);
+}
+
+async function showStartSplash() {
+  const splash = document.getElementById('splash');
+  const fill = document.getElementById('splashHpFill');
+  const text = document.getElementById('splashHpText');
+  const skipBtn = document.getElementById('splashSkip');
+  if (!splash) return;
+
+  let data = null;
+  try {
+    const res = await fetch('start-animation.json', { cache: 'no-store' });
+    if (res.ok) data = await res.json();
+  } catch (_) {}
+  const clip = data && data.clips && (data.clips.startAnimation || data.clips.idle);
+  if (!clip || !clip.keyframes) { splash.classList.add('hidden'); return; }
+
+  _loadGloveImgs();
+  await new Promise((resolve) => {
+    const ready = () => {
+      if (_gloveImgs.L && _gloveImgs.L.complete && _gloveImgs.R && _gloveImgs.R.complete) resolve();
+      else requestAnimationFrame(ready);
+    };
+    ready();
+  });
+
+  splash.classList.remove('hidden');
+  const duration = 2500; // 75 frames @ 30fps
+  const srcDuration = clip.durationFrames || clip.keyframes[clip.keyframes.length - 1].frame || 45;
+  const start = performance.now();
+  let stopped = false;
+  window.__renderSplashFrame = (f) => _renderSplashPose(_sampleStickPose(clip.keyframes, f));
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (stopped) return;
+      stopped = true;
+      if (_splashRaf) { cancelAnimationFrame(_splashRaf); _splashRaf = null; }
+      fill.style.width = '100%';
+      text.textContent = '100 / 100';
+      _renderSplashPose(_sampleStickPose(clip.keyframes, srcDuration));
+      splash.classList.add('hidden');
+      setTimeout(() => { splash.style.display = 'none'; resolve(); }, 480);
+    };
+    skipBtn.onclick = finish;
+    const tick = (now) => {
+      if (stopped) return;
+      const t = Math.min(1, (now - start) / duration);
+      const frame = t * srcDuration;
+      const hp = Math.round(t * 100);
+      fill.style.width = hp + '%';
+      text.textContent = hp + ' / 100';
+      _renderSplashPose(_sampleStickPose(clip.keyframes, frame));
+      if (t < 1) _splashRaf = requestAnimationFrame(tick);
+      else finish();
+    };
+    _splashRaf = requestAnimationFrame(tick);
+    setTimeout(() => { if (!stopped) finish(); }, duration + 700);
+  });
+}
+
 (async () => {
   applyPlatformClass();
   brain = new AIBrain();
   await brain.load();
   await loadLogs();
+  await showStartSplash();
   initGame();
   initFighterGloves();
   await autoJoinFromLink();

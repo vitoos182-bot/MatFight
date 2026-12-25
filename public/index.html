@@ -8,6 +8,27 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="splash" class="splash hidden" aria-label="Заставка TriZone">
+  <div class="splash-inner">
+    <div class="splash-title">TRIZONE</div>
+    <div class="splash-sub">СТАРТ БОЯ</div>
+    <div class="splash-fighters">
+      <div class="fighter-visual">
+        <canvas class="body-canvas" id="splashPlayerBody" width="560" height="620"></canvas>
+        <canvas class="glove-canvas" id="splashPlayerGloves" width="560" height="620"></canvas>
+      </div>
+      <div class="fighter-visual">
+        <canvas class="body-canvas" id="splashAiBody" width="560" height="620"></canvas>
+        <canvas class="glove-canvas" id="splashAiGloves" width="560" height="620"></canvas>
+      </div>
+    </div>
+    <div class="splash-hp">
+      <div class="splash-hp-label"><span>HP</span><span id="splashHpText">0 / 100</span></div>
+      <div class="splash-hp-track"><div id="splashHpFill" class="splash-hp-fill"></div></div>
+    </div>
+    <button id="splashSkip" class="splash-skip" type="button">Пропустить</button>
+  </div>
+</div>
 <div class="container">
   <div class="header">
     <div class="header-brand">
