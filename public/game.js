@@ -1689,6 +1689,7 @@ function renderLog() {
 }
 
 function renderControls() {
+  syncFighterGlovesVisibility();
   const c = document.getElementById('controls');
   if (game.awaitingModeSelect) {
     c.innerHTML = `<div class="prompt">Выбери правила</div>
@@ -2318,12 +2319,170 @@ async function autoJoinFromLink() {
   }
 }
 
+// ===== Перчатки (демо-рецепт, строго) =====
+const GLOVE_DEFS = {
+  L: { path: "M194 49 L211 50 L227 58 L294 125 L357 137 L423 159 L483 189 L515 216 L526 241 L523 272 L508 298 L519 332 L518 376 L501 422 L472 463 L452 483 L423 505 L375 527 L351 531 L335 530 L291 512 L257 487 L215 443 L165 371 L126 295 L55 223 L49 207 L49 194 L57 175 L175 57 L193 50 Z", fill: "#BFE6FF", stroke: "#FFFFFF", strokeWidth: 6, viewBox: [0,0,980,980] },
+  R: { path: "M719 453 L738 453 L757 460 L773 473 L792 499 L810 533 L829 580 L847 642 L855 686 L921 752 L927 762 L930 785 L922 804 L804 922 L785 930 L768 929 L752 921 L684 853 L608 814 L536 764 L493 723 L467 688 L449 644 L448 629 L452 604 L474 556 L490 534 L516 507 L555 479 L598 462 L640 459 L661 463 L681 471 L704 457 L718 454 Z", fill: "#BFE6FF", stroke: "#FFFFFF", strokeWidth: 6, viewBox: [0,0,980,980] }
+};
+// Параметры — НЕ менять
+const GLOVE_PARAMS = {
+  L: { scale: 1.75, rot: -41, x: 50, y: 38, flipX: false, flipY: false },
+  R: { scale: 1.75, rot: -135, x: 0, y: 30, flipX: false, flipY: true }
+};
+const _gloveImgs = { L: null, R: null };
+
+function _gloveDataUrl(def) {
+  const vb = def.viewBox || [0,0,980,980];
+  // SVG 980x980, viewBox 0 0 980 980 — НЕ менять/не нормализовать
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb[0]} ${vb[1]} ${vb[2]} ${vb[3]}" width="980" height="980">` +
+    `<path d="${def.path}" fill="${def.fill}" stroke="${def.stroke}" stroke-width="${def.strokeWidth}" stroke-linejoin="round"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function _loadGloveImgs() {
+  for (const side of ['L','R']) {
+    if (_gloveImgs[side]) continue;
+    const img = new Image();
+    img.src = _gloveDataUrl(GLOVE_DEFS[side]);
+    _gloveImgs[side] = img;
+  }
+}
+function _drawGlove(ctx, img, side, el, ha) {
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const st = GLOVE_PARAMS[side];
+  const ang = Math.atan2(ha.y - el.y, ha.x - el.x);
+  const rot = st.rot * Math.PI / 180;
+  const ux = Math.cos(ang), uy = Math.sin(ang), vx = -uy, vy = ux;
+  const px = ha.x + ux * st.x + vx * st.y;
+  const py = ha.y + uy * st.x + vy * st.y;
+  const pivot = { x: img.width / 2, y: img.height * 0.85 }; // манжета
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(ang + rot);
+  const s = (72 / img.width) * st.scale;   // img.width=980 → s≈0.1286
+  ctx.scale((st.flipX ? -1 : 1) * s, (st.flipY ? -1 : 1) * s);
+  ctx.drawImage(img, -pivot.x, -pivot.y);
+  ctx.restore();
+}
+
+function _posePoint(pose, name, scale, ox, oy) {
+  const p = pose[name];
+  return { x: p.x * scale + ox, y: p.y * scale + oy };
+}
+
+function renderFighterGloves(canvasId, pose, opts) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const scale = (opts && opts.scale) || 0.5;
+  const ox = (opts && opts.ox) || 0;
+  const oy = (opts && opts.oy) || 0;
+  const P = (name) => _posePoint(pose, name, scale, ox, oy);
+  const elL = P('el_l'), haL = P('ha_l'), elR = P('el_r'), haR = P('ha_r');
+  _drawGlove(ctx, _gloveImgs.L, 'L', elL, haL);
+  _drawGlove(ctx, _gloveImgs.R, 'R', elR, haR);
+}
+
+let _STICKMAN3_IDLE = null;
+
+function _sampleStickPose(keyframes, frame) {
+  if (!keyframes || !keyframes.length) return null;
+  if (frame <= keyframes[0].frame) return keyframes[0].pose;
+  for (let i = 0; i < keyframes.length - 1; i++) {
+    const a = keyframes[i], b = keyframes[i + 1];
+    if (frame >= a.frame && frame <= b.frame) {
+      const span = Math.max(1, b.frame - a.frame);
+      const t = (frame - a.frame) / span;
+      const e = t * t * (3 - 2 * t);
+      const out = {};
+      for (const k of Object.keys(a.pose)) {
+        const p0 = a.pose[k], p1 = (b.pose && b.pose[k]) || p0;
+        out[k] = { x: p0.x + (p1.x - p0.x) * e, y: p0.y + (p1.y - p0.y) * e };
+      }
+      return out;
+    }
+  }
+  return keyframes[keyframes.length - 1].pose;
+}
+
+function syncFighterGlovesVisibility() {
+  const on = !!game && !game.awaitingModeSelect;
+  for (const id of ['playerGloves','aiGloves']) {
+    const c = document.getElementById(id);
+    if (c) c.classList.toggle('hidden', !on);
+  }
+}
+
+function _fallbackStickPose() {
+  // Текущий SVG-стикмэн (viewBox 0 0 60 120), точки рук для рецепта перчаток
+  return {
+    el_l:{x:20,y:55}, ha_l:{x:10,y:65},
+    el_r:{x:40,y:55}, ha_r:{x:50,y:65}
+  };
+}
+
+function renderStickman3Gloves(frame) {
+  let pose = null;
+  let scale, ox, oy;
+  if (_STICKMAN3_IDLE && _STICKMAN3_IDLE.keyframes) {
+    pose = _sampleStickPose(_STICKMAN3_IDLE.keyframes, frame);
+    // stickman3.json (реальный, демо): canvas 560, SCALE=1.0, OX=70, OY=20
+    scale = 1.0;
+    ox = 70;
+    oy = 20;
+  } else {
+    // Fallback: текущие стикмэны (SVG 60x120 -> canvas 560x620), те же пропорции что и 120x160
+    pose = _fallbackStickPose();
+    scale = 55 / 60;
+    ox = (120 - 55) / 2; // 32.5 в "120"-пространстве
+    oy = 0;
+    // масштабируем fallback в 560-коорд. пространство (560/120)
+    const k = 560 / 120;
+    scale *= k; ox *= k; oy *= k;
+  }
+  if (!pose) return;
+  renderFighterGloves('playerGloves', pose, { scale, ox, oy });
+  renderFighterGloves('aiGloves', pose, { scale, ox, oy });
+}
+
+async function initFighterGloves() {
+  _loadGloveImgs();
+  try {
+    const res = await fetch('stickman3.json', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      const clip = (data.clips && (data.clips.idle || data.clips.startAnimation)) || data.idle || (data.keyframes ? data : null);
+      if (clip && clip.keyframes) _STICKMAN3_IDLE = clip;
+    }
+  } catch (_) {}
+  const draw = () => {
+    if (!_gloveImgs.L || !_gloveImgs.L.complete || !_gloveImgs.R || !_gloveImgs.R.complete) {
+      requestAnimationFrame(draw);
+      return;
+    }
+    renderStickman3Gloves(0); // кадр 0
+    // expose for manual check / steps 2-3 (boxer body + start animation)
+    window.__renderStickman3Frame = (f) => renderStickman3Gloves(f);
+    window.__setFighterGlovesVisible = (on) => {
+      for (const id of ['playerGloves','aiGloves']) {
+        const c = document.getElementById(id);
+        if (c) c.classList.toggle('hidden', !on);
+      }
+      if (on) renderStickman3Gloves(0);
+    };
+    syncFighterGlovesVisibility();
+  };
+  requestAnimationFrame(draw);
+}
+
 (async () => {
   applyPlatformClass();
   brain = new AIBrain();
   await brain.load();
   await loadLogs();
   initGame();
+  initFighterGloves();
   await autoJoinFromLink();
   if (window.netApi && window.netApi.onNetEvent) {
     window.netApi.onNetEvent((event, data) => {
