@@ -51,7 +51,7 @@
     <div class="fighter" id="playerFighter">
       <div class="strikes" id="playerStrikes"></div>
       <div class="fighter-visual">
-        <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#4fc3f7" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#4fc3f7" stroke-width="3"/><g class="fighter-legs fighter-legs-straight" fill="none" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round"><line x1="30" y1="75" x2="15" y2="110"/><line x1="30" y1="75" x2="45" y2="110"/></g><g class="fighter-legs fighter-legs-bent" fill="none" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="30,75 20,92 14,110"/><polyline points="30,75 40,92 46,110"/></g></svg>
+        <canvas class="body-canvas" id="playerBody" width="560" height="620"></canvas>
         <canvas class="glove-canvas hidden" id="playerGloves" width="560" height="620"></canvas>
       </div>
       <div class="name" id="nameP1">Ты</div>
@@ -60,7 +60,7 @@
     <div class="fighter" id="aiFighter">
       <div class="strikes" id="aiStrikes"></div>
       <div class="fighter-visual">
-        <svg viewBox="0 0 60 120"><circle cx="30" cy="20" r="12" fill="none" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="32" x2="30" y2="75" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="10" y2="65" stroke="#f39c12" stroke-width="3"/><line x1="30" y1="45" x2="50" y2="65" stroke="#f39c12" stroke-width="3"/><g class="fighter-legs fighter-legs-straight" fill="none" stroke="#f39c12" stroke-width="3" stroke-linecap="round"><line x1="30" y1="75" x2="15" y2="110"/><line x1="30" y1="75" x2="45" y2="110"/></g><g class="fighter-legs fighter-legs-bent" fill="none" stroke="#f39c12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="30,75 20,92 14,110"/><polyline points="30,75 40,92 46,110"/></g></svg>
+        <canvas class="body-canvas" id="aiBody" width="560" height="620"></canvas>
         <canvas class="glove-canvas hidden" id="aiGloves" width="560" height="620"></canvas>
       </div>
       <div class="name" id="nameP2">🤖 AI</div>

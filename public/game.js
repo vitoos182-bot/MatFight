@@ -2369,12 +2369,74 @@ function _posePoint(pose, name, scale, ox, oy) {
   return { x: p.x * scale + ox, y: p.y * scale + oy };
 }
 
-function renderFighterGloves(canvasId, pose, opts) {
+function renderFighterBody(canvasId, pose, opts, color, mirror) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  if (mirror) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+  const scale = (opts && opts.scale) || 1.0;
+  const ox = (opts && opts.ox) || 0;
+  const oy = (opts && opts.oy) || 0;
+  const P = (name) => _posePoint(pose, name, scale, ox, oy);
+  const limb = (a, b, w) => {
+    const A = P(a), B = P(b);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+  };
+  limb('hip','kn_l',30); limb('kn_l','ft_l',28);
+  limb('hip','kn_r',30); limb('kn_r','ft_r',28);
+  limb('sh','hip',38);
+  const H = P('hip'), KL = P('kn_l'), KR = P('kn_r');
+  const hem = (K) => ({ x: H.x + (K.x - H.x) * 0.44, y: H.y + (K.y - H.y) * 0.44 });
+  const hl = hem(KL), hr = hem(KR);
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 46;
+  ctx.beginPath();
+  ctx.moveTo(H.x, H.y); ctx.lineTo(hl.x, hl.y);
+  ctx.moveTo(H.x, H.y); ctx.lineTo(hr.x, hr.y);
+  ctx.stroke();
+  ctx.lineWidth = 50;
+  ctx.beginPath(); ctx.moveTo(H.x - 20, H.y - 10); ctx.lineTo(H.x + 20, H.y - 10); ctx.stroke();
+  const cuff = (A, B) => {
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    ctx.strokeStyle = '#DCE6F0';
+    ctx.lineWidth = 48;
+    ctx.beginPath();
+    ctx.moveTo(B.x - ux * 10, B.y - uy * 10);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 44;
+    ctx.beginPath();
+    ctx.moveTo(B.x - ux * 9, B.y - uy * 9);
+    ctx.lineTo(B.x - ux * 2, B.y - uy * 2);
+    ctx.stroke();
+  };
+  cuff(H, hl); cuff(H, hr);
+  const hd = P('head');
+  ctx.beginPath(); ctx.arc(hd.x, hd.y, 36, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill();
+  limb('sh','j_1',26); limb('j_1','el_l',26); limb('el_l','ha_l',24);
+  limb('sh','j_2',26); limb('j_2','el_r',26); limb('el_r','ha_r',24);
+  ctx.restore();
+}
+
+function renderFighterGloves(canvasId, pose, opts, mirror) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  if (mirror) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
   const scale = (opts && opts.scale) || 0.5;
   const ox = (opts && opts.ox) || 0;
   const oy = (opts && opts.oy) || 0;
@@ -2382,6 +2444,7 @@ function renderFighterGloves(canvasId, pose, opts) {
   const elL = P('el_l'), haL = P('ha_l'), elR = P('el_r'), haR = P('ha_r');
   _drawGlove(ctx, _gloveImgs.L, 'L', elL, haL);
   _drawGlove(ctx, _gloveImgs.R, 'R', elR, haR);
+  ctx.restore();
 }
 
 let _STICKMAN3_IDLE = null;
@@ -2442,8 +2505,11 @@ function renderStickman3Gloves(frame) {
     scale *= k; ox *= k; oy *= k;
   }
   if (!pose) return;
-  renderFighterGloves('playerGloves', pose, { scale, ox, oy });
-  renderFighterGloves('aiGloves', pose, { scale, ox, oy });
+  const opts = { scale, ox, oy };
+  renderFighterBody('playerBody', pose, opts, '#4FC3FF', false);
+  renderFighterBody('aiBody', pose, opts, '#FFB347', true);
+  renderFighterGloves('playerGloves', pose, opts, false);
+  renderFighterGloves('aiGloves', pose, opts, true);
 }
 
 async function initFighterGloves() {
