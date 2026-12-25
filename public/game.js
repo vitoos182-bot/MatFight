@@ -152,6 +152,7 @@ function chooseRules(mode) {
     showNetBanner("TriZone Hold'em — в разработке");
     return;
   }
+  stopModeSelectAnimation();
   game.mode = mode;
   game.awaitingModeSelect = false;
   game.awaitingOpponentSelect = true;
@@ -1017,6 +1018,7 @@ async function quickMatchRoom() {
 function startNetGame() {
   const panel = document.getElementById('netPanel');
   if (panel) panel.style.display = 'none';
+  stopModeSelectAnimation();
   game.opponent = 'net';
   game.online = true;
   game.awaitingModeSelect = false;
@@ -1448,6 +1450,14 @@ function renderHeader() {
 }
 
 function updateHP() {
+  if (game.awaitingModeSelect) {
+    const hp = _modeSelectHp;
+    document.getElementById('playerHpFill').style.width = hp + '%';
+    document.getElementById('playerHpText').textContent = `${hp} / 100`;
+    document.getElementById('aiHpFill').style.width = hp + '%';
+    document.getElementById('aiHpText').textContent = `${hp} / 100`;
+    return;
+  }
   const maxHP = game.mode === 'hardcore' ? HP_HARDCORE : (game.mode === 'power' ? 300 : HP_CLASSIC);
   document.getElementById('playerHpFill').style.width = Math.max(0, game.playerHP / maxHP * 100) + '%';
   document.getElementById('playerHpText').textContent = `${game.playerHP} / ${maxHP}`;
@@ -2032,6 +2042,7 @@ function navigateBack() {
   }
   if (game && !game.awaitingModeSelect) {
     initGame();
+    startModeSelectAnimation();
   }
 }
 window.navigateBack = navigateBack;
@@ -2470,7 +2481,7 @@ function _sampleStickPose(keyframes, frame) {
 }
 
 function syncFighterGlovesVisibility() {
-  const on = !!game && !game.awaitingModeSelect;
+  const on = !!game;
   for (const id of ['playerGloves','aiGloves']) {
     const c = document.getElementById(id);
     if (c) c.classList.toggle('hidden', !on);
@@ -2527,7 +2538,7 @@ async function initFighterGloves() {
       requestAnimationFrame(draw);
       return;
     }
-    renderStickman3Gloves(0); // кадр 0
+    if (!game || !game.awaitingModeSelect) renderStickman3Gloves(0); // кадр 0
     // expose for manual check / steps 2-3 (boxer body + start animation)
     window.__renderStickman3Frame = (f) => renderStickman3Gloves(f);
     window.__setFighterGlovesVisible = (on) => {
@@ -2540,6 +2551,50 @@ async function initFighterGloves() {
     syncFighterGlovesVisibility();
   };
   requestAnimationFrame(draw);
+}
+
+let _startAnimClip = null;
+let _modeSelectRaf = null;
+let _modeSelectHp = 0;
+let _modeSelectStopped = true;
+
+function _renderMainPose(pose) {
+  if (!pose) return;
+  const opts = { scale: 1.0, ox: 70, oy: 20 };
+  renderFighterBody('playerBody', pose, opts, '#4FC3FF', false);
+  renderFighterBody('aiBody', pose, opts, '#FFB347', true);
+  renderFighterGloves('playerGloves', pose, opts, false);
+  renderFighterGloves('aiGloves', pose, opts, true);
+}
+
+function stopModeSelectAnimation() {
+  if (_modeSelectRaf) { cancelAnimationFrame(_modeSelectRaf); _modeSelectRaf = null; }
+  if (!_modeSelectStopped) {
+    _modeSelectStopped = true;
+    renderStickman3Gloves(0);
+  }
+}
+
+function startModeSelectAnimation() {
+  stopModeSelectAnimation();
+  _modeSelectHp = 0;
+  _modeSelectStopped = false;
+  updateHP();
+  if (!_startAnimClip || !_startAnimClip.keyframes) return;
+  const duration = 2500; // idle 75 @ 30fps, один раз
+  const srcDuration = _startAnimClip.durationFrames || _startAnimClip.keyframes[_startAnimClip.keyframes.length - 1].frame || 45;
+  const start = performance.now();
+  window.__renderModeSelectFrame = (f) => _renderMainPose(_sampleStickPose(_startAnimClip.keyframes, f));
+  const tick = (now) => {
+    if (_modeSelectStopped || !game || !game.awaitingModeSelect) return;
+    const t = Math.min(1, (now - start) / duration);
+    _modeSelectHp = Math.round(t * 100);
+    updateHP();
+    _renderMainPose(_sampleStickPose(_startAnimClip.keyframes, t * srcDuration));
+    if (t < 1) _modeSelectRaf = requestAnimationFrame(tick);
+    else { _modeSelectRaf = null; _modeSelectStopped = true; }
+  };
+  _modeSelectRaf = requestAnimationFrame(tick);
 }
 
 let _splashRaf = null;
@@ -2567,6 +2622,7 @@ async function showStartSplash() {
   } catch (_) {}
   const clip = data && data.clips && (data.clips.startAnimation || data.clips.idle);
   if (!clip || !clip.keyframes) { splash.classList.add('hidden'); return; }
+  _startAnimClip = clip;
 
   _loadGloveImgs();
   await new Promise((resolve) => {
@@ -2619,6 +2675,7 @@ async function showStartSplash() {
   await loadLogs();
   await showStartSplash();
   initGame();
+  startModeSelectAnimation();
   initFighterGloves();
   await autoJoinFromLink();
   if (window.netApi && window.netApi.onNetEvent) {
