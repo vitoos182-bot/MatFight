@@ -337,8 +337,8 @@ function getComboHint(streak) {
     const t3 = z.slice(-3).join('');
     if (prev2 === prev && prev === last) return `Удар в <b>${last}</b> завершит Четверку (+6)!`;
     if (prev2 === prev && prev !== last) return `Удар в <b>${last}</b> завершит Молот (+4)!`;
-    if (t3 === 'ГНГ') return `Удар в <b>Н</b> завершит Качели (+2)`;
-    if (t3 === 'НГН') return `Удар в <b>Г</b> завершит Качели (+2)`;
+    if (t3 === 'ГНГ') return `Удар в <b>Н</b> завершит Качели (+4)`;
+    if (t3 === 'НГН') return `Удар в <b>Г</b> завершит Качели (+4)`;
   }
   if (n >= 2) {
     if (prev === 'Г' && last === 'К') return `Удар в <b>Н</b> завершит Лесенку (+3)`;
@@ -1986,7 +1986,7 @@ function renderComboStats() {
   if (!el) return;
   const stats = (brain && brain.stats && brain.stats.comboStats) || {};
   if (Object.keys(stats).length === 0) { el.innerHTML = '<b>Пока ни одного</b>'; return; }
-  const byTier = { epic: [], hard: [], main: [], discount: [] };
+  const byTier = { main: [], hard: [], epic: [] };
   for (const [key, s] of Object.entries(stats)) {
     const tier = s.tier || 'main';
     if (byTier[tier]) byTier[tier].push([key, s]);
@@ -1998,7 +1998,7 @@ function renderComboStats() {
     discount: { label: '💨 ДИСКОНТ', color: '#95a5a6' }
   };
   let html = '';
-  for (const tier of ['epic', 'hard', 'main', 'discount']) {
+  for (const tier of ['main', 'hard', 'epic']) {
     const items = byTier[tier].sort((a,b) => b[1].totalDamage - a[1].totalDamage);
     if (items.length === 0) continue;
     html += `<div class="tier-label" style="color:${tierInfo[tier].color}">${tierInfo[tier].label}</div>`;

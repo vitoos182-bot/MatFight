@@ -91,6 +91,7 @@ test('checkCombo: Молот и Тройка после ребаланса', () 
   assert.equal(hammer.name, 'Молот');
   assert.equal(hammer.bonus, 4);
   assert.equal(hammer.totalBonus, 4);
+  assert.equal(hammer.tier, 'hard');
 
   const triple = Rules.checkCombo(['Г', 'Г', 'Г']);
   assert.equal(triple.name, 'Тройка');
@@ -101,8 +102,9 @@ test('checkCombo: Молот и Тройка после ребаланса', () 
 test('checkCombo: Качели получили иконку ↕️', () => {
   const combo = Rules.checkCombo(['Г', 'Н', 'Г', 'Н']);
   assert.equal(combo.name, 'Качели');
-  assert.equal(combo.bonus, 2);
-  assert.equal(combo.totalBonus, 2);
+  assert.equal(combo.bonus, 4);
+  assert.equal(combo.totalBonus, 4);
+  assert.equal(combo.tier, 'hard');
   assert.equal(combo.icon, '↕️');
 });
 

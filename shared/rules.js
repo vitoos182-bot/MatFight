@@ -84,10 +84,10 @@
     }
     if (n >= 4) {
       const z = zones.slice(-4);
-      if (isHammer(z)) return { length: 4, totalBonus: 4, bonus: 4, name: 'Молот', tier: 'epic', icon: '🔨' };
+      if (isHammer(z)) return { length: 4, totalBonus: 4, bonus: 4, name: 'Молот', tier: 'hard', icon: '🔨' };
       if (isQuad(z)) return { length: 4, totalBonus: 6, bonus: 5, name: 'Четверка', tier: 'epic', icon: '🔥' };
       if (isMirror(z)) return { length: 4, totalBonus: 3, bonus: 3, name: 'Зеркало', tier: 'hard', icon: '🪞' };
-      if (isKacheli(z)) return { length: 4, totalBonus: 2, bonus: 2, name: 'Качели', tier: 'main', icon: '↕️' };
+      if (isKacheli(z)) return { length: 4, totalBonus: 4, bonus: 4, name: 'Качели', tier: 'hard', icon: '↕️' };
     }
     if (n >= 3) {
       const z = zones.slice(-3);

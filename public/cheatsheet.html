@@ -17,8 +17,9 @@
   .section{margin-bottom:32px}
   .section h2{font-size:20px;color:#4fc3f7;letter-spacing:3px;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid #2a3a5c;font-weight:700}
   .tier h3{font-size:16px;margin:20px 0 10px;letter-spacing:2px}
-  .tier-epic h3{color:#f39c12}
   .tier-main h3{color:#4fc3f7}
+  .tier-hard h3{color:#9b59b6}
+  .tier-epic h3{color:#f39c12}
   .tier-discount h3{color:#95a5a6}
   table{width:100%;border-collapse:collapse;font-size:15px}
   th{text-align:left;padding:10px 14px;background:#0f1a33;color:#8fa5c8;font-weight:600;font-size:13px;letter-spacing:1px;border-bottom:1px solid #2a3a5c}
@@ -74,6 +75,30 @@
   <div class="section">
     <h2>КОМБИНАЦИИ · ПО ТИРАМ</h2>
 
+    <div class="tier tier-main">
+      <h3>⚔️ ОСНОВА — ядро игры</h3>
+      <table>
+        <thead><tr><th>Комбинация</th><th>Условие</th><th style="text-align:right">Бонус</th></tr></thead>
+        <tbody>
+          <tr><td class="combo-name">✌️ Двойка</td><td>2 подряд в одну зону (ХХ)</td><td class="combo-bonus">+1</td></tr>
+          <tr><td class="combo-name">🤟 Тройка</td><td>3 подряд в одну зону (ХХХ), поглощает Двойку</td><td class="combo-bonus">+2</td></tr>
+          <tr><td class="combo-name">🪜 Лесенка</td><td>Г→К→Н или Н→К→Г</td><td class="combo-bonus">+3</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tier tier-hard">
+      <h3>🧩 СЛОЖНЫЕ</h3>
+      <table>
+        <thead><tr><th>Комбинация</th><th>Условие</th><th style="text-align:right">Бонус</th></tr></thead>
+        <tbody>
+          <tr><td class="combo-name">🪞 Зеркало</td><td>НГГН / ГННГ / КННК / НККН</td><td class="combo-bonus">+3</td></tr>
+          <tr><td class="combo-name">🔨 Молот</td><td>Две пары любых зон (ХХYY), включает две Двойки</td><td class="combo-bonus">+4</td></tr>
+          <tr><td class="combo-name">↕️ Качели</td><td>Г→Н→Г→Н или Н→Г→Н→Г</td><td class="combo-bonus">+4</td></tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="tier tier-epic">
       <h3>🔥 ЭПИК — топ-награда</h3>
       <table>
@@ -83,20 +108,6 @@
           <tr><td class="combo-name">🎢 V-combo</td><td>Г→К→Н→К→Г (5 ударов)</td><td class="combo-bonus">17 урона</td></tr>
           <tr><td class="combo-name">✨ Идеальная Лесенка</td><td>Г→К→Н→Г→К или Н→К→Г→Н→К (5 ударов)</td><td class="combo-bonus">16 урона</td></tr>
           <tr><td class="combo-name">🔥 Четверка</td><td>4 подряд в одну зону (ХХХХ), поглощает Тройку</td><td class="combo-bonus">+6</td></tr>
-          <tr><td class="combo-name">🔨 Молот</td><td>Две пары любых зон (ХХYY), включает две Двойки</td><td class="combo-bonus">+4</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="tier tier-main">
-      <h3>⚔️ ОСНОВА — ядро игры</h3>
-      <table>
-        <thead><tr><th>Комбинация</th><th>Условие</th><th style="text-align:right">Бонус</th></tr></thead>
-        <tbody>
-          <tr><td class="combo-name">✌️ Двойка</td><td>2 подряд в одну зону (ХХ)</td><td class="combo-bonus">+1</td></tr>
-          <tr><td class="combo-name">🤟 Тройка</td><td>3 подряд в одну зону (ХХХ), поглощает Двойку</td><td class="combo-bonus">+2</td></tr>
-          <tr><td class="combo-name">🪜 Лесенка</td><td>Г→К→Н или Н→К→Г</td><td class="combo-bonus">+3</td></tr>
-          <tr><td class="combo-name">↕️ Качели</td><td>Г→Н→Г→Н или Н→Г→Н→Г</td><td class="combo-bonus">+2</td></tr>
         </tbody>
       </table>
     </div>
