@@ -1479,8 +1479,10 @@ function renderStrikes() {
     const aIsDefense = e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player');
     const pMeta = !pIsDefense ? (e.playerComboMeta || (e.attacker === 'player' ? e.comboMeta : null)) : null;
     const aMeta = !aIsDefense ? (e.aiComboMeta || (e.attacker === 'ai' ? e.comboMeta : null)) : null;
-    if (pAction && pAction !== '—') playerStrikes.push({ raw: pAction, blocked: e.blocked && e.attacker === 'player', isDefense: pIsDefense, unchained: !!e.unchained && e.attacker === 'player', comboMeta: pMeta || null });
-    if (aAction && aAction !== '—') aiStrikes.push({ raw: aAction, blocked: e.blocked && e.attacker === 'ai', isDefense: aIsDefense, unchained: !!e.unchained && e.attacker === 'ai', comboMeta: aMeta || null });
+    const pBlocked = e.powerBoth ? !!e.playerBlocked : (e.blocked && e.attacker === 'player');
+    const aBlocked = e.powerBoth ? !!e.aiBlocked : (e.blocked && e.attacker === 'ai');
+    if (pAction && pAction !== '—') playerStrikes.push({ raw: pAction, blocked: pBlocked, isDefense: pIsDefense, unchained: !!e.unchained && e.attacker === 'player', comboMeta: pMeta || null });
+    if (aAction && aAction !== '—') aiStrikes.push({ raw: aAction, blocked: aBlocked, isDefense: aIsDefense, unchained: !!e.unchained && e.attacker === 'ai', comboMeta: aMeta || null });
   }
   const pSlice = playerStrikes.slice(-MAX_STRIKE_SLOTS);
   const aSlice = aiStrikes.slice(-MAX_STRIKE_SLOTS);
@@ -1627,8 +1629,57 @@ function renderLog() {
     const cls = isDefense ? 'defense-action' : `zone-${zoneClass[ch] || 'n'}`;
     return `<span class="zone-badge ${cls}">${ch}</span>`;
   }).join('<span class="zone-plus">+</span>');
+  const actionIsDefense = (e, side) => side === 'player'
+    ? (e.playerActionType ? e.playerActionType === 'defend' : (e.attacker === 'ai'))
+    : (e.aiActionType ? e.aiActionType === 'defend' : (e.attacker === 'player'));
+  const comboSummary = (base, combo, bonusMeta, dmg) => {
+    let summary = `${base}`;
+    if (combo) {
+      const bonus = Number.isFinite(bonusMeta.bonus) ? bonusMeta.bonus : Math.max(0, dmg - base);
+      const totalBonus = Number.isFinite(bonusMeta.totalBonus) ? bonusMeta.totalBonus : bonus;
+      const name = bonusMeta.name || combo.replace(/\s+\+\d+$/, '');
+      summary += totalBonus === bonus ? ` + ${name} +${bonus}` : ` + ${name} · серия +${bonus}`;
+    }
+    return summary;
+  };
+  const powerSelfSide = (isNetMode() && myNetSide() === 'p2') ? 'ai' : 'player';
+  const powerOtherSide = powerSelfSide === 'player' ? 'ai' : 'player';
+  const powerSideData = (e, side) => side === 'player'
+    ? { action: e.playerAction, blocked: !!e.playerBlocked, otherBlocked: !!e.aiBlocked, base: e.playerBaseDamage || 0, dmg: e.playerDamage || 0, combo: e.playerCombo || '', bonusMeta: e.playerComboMeta || {}, streak: e.playerStreakTotalDamage || 0 }
+    : { action: e.aiAction, blocked: !!e.aiBlocked, otherBlocked: !!e.playerBlocked, base: e.aiBaseDamage || 0, dmg: e.aiDamage || 0, combo: e.aiCombo || '', bonusMeta: e.aiComboMeta || {}, streak: e.aiStreakTotalDamage || 0 };
+  const powerRowMarkup = (e, side) => {
+    const isSelf = side === powerSelfSide;
+    const otherSide = isSelf ? powerOtherSide : powerSelfSide;
+    const self = powerSideData(e, side);
+    const other = powerSideData(e, otherSide);
+    const isDef = actionIsDefense(e, side);
+    const otherIsDef = actionIsDefense(e, otherSide);
+    const result = isDef ? (self.otherBlocked ? 'БЛОК' : '0') : (self.blocked ? 'БЛОК' : 'прошёл');
+    const resultCls = result === 'БЛОК' ? 'block' : (result === '0' ? 'zero' : 'hit');
+    const streakMarkup = self.streak > 0 ? `<span class="log-streak ${isSelf ? 'player' : 'ai'}">Σ${self.streak}</span>` : '';
+    const actionZones = zoneMarkup(self.action, isDef);
+    const otherZones = zoneMarkup(other.action, otherIsDef);
+    const arrow = actionZones && otherZones ? '<span class="log-arrow">→</span>' : '';
+    const after = isSelf ? '<span class="log-after"></span>' : `<span class="log-after">HP ${Math.round(e.playerHPAfter || 0)}/${Math.round(e.aiHPAfter || 0)} · ${Math.round(e.playerPowerAfter || 0)}%/${Math.round(e.aiPowerAfter || 0)}%${e.resonance ? ' ⚡' : ''}</span>`;
+    return `<div class="log-row power-row${e.unchained ? ' unchained-row' : ''}">
+      <span class="log-idx">#${e.slot} <span class="log-who ${isSelf ? 'player' : 'ai'}">${isSelf ? 'Ты' : 'Опп'}</span></span>
+      <span class="log-zones">${actionZones}${arrow}${otherZones}</span>
+      <span class="log-result ${resultCls}">${result}</span>
+      <span class="log-summary-text">${comboSummary(self.base, self.combo, self.bonusMeta, self.dmg)}</span>
+      ${streakMarkup}
+      <span class="log-dmg ${self.dmg === 0 ? 'zero' : ''}">${self.dmg}</span>
+      ${after}
+    </div>`;
+  };
+  const compactPowerRow = e => {
+    const self = powerSideData(e, powerSelfSide);
+    const other = powerSideData(e, powerOtherSide);
+    const selfZones = zoneMarkup(self.action, actionIsDefense(e, powerSelfSide));
+    const otherZones = zoneMarkup(other.action, actionIsDefense(e, powerOtherSide));
+    return `<div class="log-compact-row"><span class="log-idx">#${e.slot}</span> <span class="log-who player">Ты</span> ${selfZones}<span class="log-arrow">→</span>${otherZones} · <span class="log-who ai">Опп</span> ${otherZones}<span class="log-arrow">→</span>${selfZones} · ${self.dmg} / ${other.dmg}</div>`;
+  };
   const rowMarkup = e => {
-    if (e && e.resonance) {
+    if (e && e.resonance && !e.powerBoth) {
       return `<div class="log-row resonance-row">
         <span class="log-idx">#${e.slot}</span>
         <span class="log-zones"><span class="log-summary-text">⚡ Резонанс</span></span>
@@ -1647,13 +1698,7 @@ function renderLog() {
     const defenseIsDefense = playerAttacks ? aIsDefense : pIsDefense;
     const base = e.baseDamage || 0;
     const bonusMeta = e.comboMeta || e.playerComboMeta || e.aiComboMeta || {};
-    const bonus = Number.isFinite(bonusMeta.bonus) ? bonusMeta.bonus : Math.max(0, (e.damage || 0) - base);
-    const totalBonus = Number.isFinite(bonusMeta.totalBonus) ? bonusMeta.totalBonus : bonus;
-    let summary = `${base}`;
-    if (e.combo) {
-      const name = bonusMeta.name || e.combo.replace(/\s+\+\d+$/, '');
-      summary += totalBonus === bonus ? ` + ${name} +${bonus}` : ` + ${name} · серия +${bonus}`;
-    }
+    const summary = comboSummary(base, e.combo || '', bonusMeta, e.damage || 0);
     const streak = playerAttacks ? (e.playerStreakTotalDamage || 0) : (e.aiStreakTotalDamage || 0);
     const showStreak = streak > 0;
     const streakMarkup = showStreak ? `<span class="log-streak ${playerAttacks ? 'player' : 'ai'}">Σ${streak}</span>` : '';
@@ -1682,14 +1727,19 @@ function renderLog() {
   }
 
   let html = '';
-  for (let i = game.phaseLog.length - 1; i >= 0; i--) html += rowMarkup(game.phaseLog[i]);
+  for (let i = game.phaseLog.length - 1; i >= 0; i--) {
+    const e = game.phaseLog[i];
+    if (e && e.powerBoth) html += powerRowMarkup(e, powerSelfSide) + powerRowMarkup(e, powerOtherSide);
+    else html += rowMarkup(e);
+  }
   l.innerHTML = html;
   l.scrollTop = 0;
 
   if (compact) {
     const last = game.phaseLog[game.phaseLog.length - 1];
     const prev = game.phaseLog.length > 1 ? game.phaseLog[game.phaseLog.length - 2] : null;
-    compact.innerHTML = rowMarkup(last) + (prev ? rowMarkup(prev) : '');
+    const compactRow = e => (e && e.powerBoth) ? compactPowerRow(e) : rowMarkup(e);
+    compact.innerHTML = compactRow(last) + (prev ? compactRow(prev) : '');
   }
 
   if (logSummaryText) {
@@ -2174,6 +2224,10 @@ async function copyLogsCompact() {
         return slots;
       })();
   for (const e of sourceLog) {
+    if (e && e.powerBoth) {
+      lines.push(`slot ${e.slot ?? ''} | Ты ${e.playerAction ?? ''}→${e.aiAction ?? ''} dmg ${e.playerDamage ?? 0} base ${e.playerBaseDamage ?? 0} combo ${e.playerCombo || '—'} streak ${e.playerStreakAfter ?? 0} Σ${e.playerStreakTotalDamage ?? 0} | Опп ${e.aiAction ?? ''}→${e.playerAction ?? ''} dmg ${e.aiDamage ?? 0} base ${e.aiBaseDamage ?? 0} combo ${e.aiCombo || '—'} streak ${e.aiStreakAfter ?? 0} Σ${e.aiStreakTotalDamage ?? 0}`);
+      continue;
+    }
     const atk = e.attacker === 'player' ? (e.playerAction ?? '') : (e.aiAction ?? '');
     const def = e.attacker === 'player' ? (e.aiAction ?? '') : (e.playerAction ?? '');
     const res = e.blocked ? 'block' : 'hit';

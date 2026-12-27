@@ -211,9 +211,15 @@
       aiProbs: null,
       aiSplit: !!(aiAction.zone && aiAction.zone.length === 2),
       playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+      playerStreakAfter: state.playerStreak.length, aiStreakAfter: state.aiStreak.length,
       playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
       playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+      playerDamage: pDamage, aiDamage: aDamage,
+      playerBaseDamage: pBase, aiBaseDamage: aBase,
+      playerCombo: pCombo, aiCombo: aCombo,
+      playerBlocked: pBlocked, aiBlocked: aBlocked,
       powerAIBlocked: aBlocked, powerAIDamage: aDamage, powerAICombo: aCombo,
+      powerBoth: true,
       resonance: !!activation.resonance,
     };
     return { state, logEntry, pDamage, aDamage, pCombo, aCombo, pBlocked, aBlocked, resonance: !!activation.resonance };

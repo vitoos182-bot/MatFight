@@ -60,6 +60,13 @@ test('resolvePowerTurn: defense blocks normal attack and resets streak', () => {
   assert.equal(s.aiHP, 100);
   assert.deepEqual(s.playerStreak, { zones: [], length: 0, totalDamage: 0 });
   assert.equal(res.logEntry.blocked, true);
+  assert.equal(res.logEntry.powerBoth, true);
+  assert.equal(res.logEntry.playerBlocked, true);
+  assert.equal(res.logEntry.aiBlocked, false);
+  assert.equal(res.logEntry.playerDamage, 0);
+  assert.equal(res.logEntry.aiDamage, 0);
+  assert.equal(res.logEntry.playerStreakAfter, 0);
+  assert.equal(res.logEntry.aiStreakAfter, 0);
 });
 
 test('checkPowerBlock: unchained ignores defense (Неудержимость)', () => {
@@ -323,4 +330,17 @@ test('resolvePowerTurn: logEntry.baseDamage is base when combo applies', () => {
   assert.equal(res.logEntry.damage, 7);
   assert.equal(res.logEntry.baseDamage, 4);
   assert.equal(res.logEntry.combo, 'Зеркало +3');
+  assert.equal(res.logEntry.playerBaseDamage, 4);
+  assert.equal(res.logEntry.playerDamage, 7);
+  assert.equal(res.logEntry.playerCombo, 'Зеркало +3');
+  assert.equal(res.logEntry.playerComboMeta.name, 'Зеркало');
+  assert.equal(res.logEntry.playerComboMeta.bonus, 3);
+  assert.equal(res.logEntry.playerStreakAfter, 4);
+  assert.equal(res.logEntry.playerStreakTotalDamage, 13);
+  assert.equal(res.logEntry.aiBaseDamage, 0);
+  assert.equal(res.logEntry.aiDamage, 0);
+  assert.equal(res.logEntry.aiCombo, '');
+  assert.equal(res.logEntry.aiComboMeta, null);
+  assert.equal(res.logEntry.aiStreakAfter, 0);
+  assert.equal(res.logEntry.powerBoth, true);
 });
