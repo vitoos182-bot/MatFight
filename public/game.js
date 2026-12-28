@@ -2411,7 +2411,7 @@ function _loadGloveImgs() {
     _gloveImgs[side] = img;
   }
 }
-function _drawGlove(ctx, img, side, el, ha) {
+function _drawGlove(ctx, img, side, el, ha, k = 1) {
   if (!img || !img.complete || !img.naturalWidth) return;
   const st = GLOVE_PARAMS[side];
   const ang = Math.atan2(ha.y - el.y, ha.x - el.x);
@@ -2423,7 +2423,7 @@ function _drawGlove(ctx, img, side, el, ha) {
   ctx.save();
   ctx.translate(px, py);
   ctx.rotate(ang + rot);
-  const s = (72 / img.width) * st.scale;   // img.width=980 → s≈0.1286
+  const s = (72 / img.width) * st.scale * k;   // img.width=980 → s≈0.1286
   ctx.scale((st.flipX ? -1 : 1) * s, (st.flipY ? -1 : 1) * s);
   ctx.drawImage(img, -pivot.x, -pivot.y);
   ctx.restore();
@@ -2507,8 +2507,9 @@ function renderFighterGloves(canvasId, pose, opts, mirror) {
   const oy = (opts && opts.oy) || 0;
   const P = (name) => _posePoint(pose, name, scale, ox, oy);
   const elL = P('el_l'), haL = P('ha_l'), elR = P('el_r'), haR = P('ha_r');
-  _drawGlove(ctx, _gloveImgs.L, 'L', elL, haL);
-  _drawGlove(ctx, _gloveImgs.R, 'R', elR, haR);
+  const gloveK = (opts && opts.gloveScale) || 1;
+  _drawGlove(ctx, _gloveImgs.L, 'L', elL, haL, gloveK);
+  _drawGlove(ctx, _gloveImgs.R, 'R', elR, haR, gloveK);
   ctx.restore();
 }
 
@@ -2707,10 +2708,12 @@ let _splashRaf = null;
 
 function _renderSplashPose(pose) {
   if (!pose) return;
-  const opts = { scale: 1.0, ox: 70, oy: 20 };
-  renderFighterBody('splashPlayerBody', pose, opts, '#4FC3FF', false);
+  for (const id of ['splashPlayerBody', 'splashPlayerGloves']) {
+    const c = document.getElementById(id);
+    if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  }
+  const opts = { scale: 2.0, ox: 154, oy: 14, gloveScale: 2.0 };
   renderFighterBody('splashAiBody', pose, opts, '#FFB347', true);
-  renderFighterGloves('splashPlayerGloves', pose, opts, false);
   renderFighterGloves('splashAiGloves', pose, opts, true);
 }
 
