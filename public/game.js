@@ -2712,7 +2712,7 @@ function _renderSplashPose(pose) {
     const c = document.getElementById(id);
     if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
   }
-  const opts = { scale: 2.0, ox: 154, oy: 14, gloveScale: 2.0 };
+  const opts = { scale: 1.0, ox: 70, oy: 20 };
   renderFighterBody('splashAiBody', pose, opts, '#FFB347', true);
   renderFighterGloves('splashAiGloves', pose, opts, true);
 }
