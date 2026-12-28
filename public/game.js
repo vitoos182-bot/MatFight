@@ -40,11 +40,11 @@ const COMBO_ICONS = {
   'Молот': '🔨',
   'Зеркало': '🪞',
   'Четверка': '🔥',
-  'Идеальная Лесенка': '✨',
+  'Хитрая Лесенка': '💫',
   'Горка': '⛰️',
   'V-combo': '🎢',
 };
-const COMBO_BADGE_ORDER = ['Горка', 'V-combo', 'Идеальная Лесенка', 'Четверка', 'Молот', 'Зеркало', 'Качели', 'Лесенка', 'Тройка', 'Двойка'];
+const COMBO_BADGE_ORDER = ['Горка', 'V-combo', 'Хитрая Лесенка', 'Четверка', 'Молот', 'Зеркало', 'Качели', 'Лесенка', 'Тройка', 'Двойка'];
 const MAX_COMBO_BADGES = 9;
 const HARD_ANIM_MS = 350;
 
@@ -85,6 +85,25 @@ async function saveLogs() {
     } catch(e) {}
   }
   try { localStorage.setItem(LS_LOGS, JSON.stringify(sessionLogs)); } catch(e) {}
+}
+
+function migrateComboStats(stats) {
+  if (!stats || typeof stats !== 'object') return stats;
+  for (const key of Object.keys(stats)) {
+    if (!key.includes('Идеальная Лесенка')) continue;
+    const nextKey = key.replace(/Идеальная Лесенка/g, 'Хитрая Лесенка');
+    const old = stats[key];
+    if (stats[nextKey]) {
+      stats[nextKey].count = (stats[nextKey].count || 0) + (old.count || 0);
+      stats[nextKey].totalDamage = (stats[nextKey].totalDamage || 0) + (old.totalDamage || 0);
+      stats[nextKey].totalBonus = (stats[nextKey].totalBonus || 0) + (old.totalBonus || 0);
+    } else {
+      stats[nextKey] = { ...old };
+    }
+    stats[nextKey].tier = 'hard';
+    delete stats[key];
+  }
+  return stats;
 }
 
 /* ===== Инициализация ===== */
@@ -329,7 +348,7 @@ function getComboHint(streak) {
   const prev2 = n >= 3 ? z[n-3] : null;
   if (n >= 4) {
     const t4 = z.slice(-4).join('');
-    if (t4 === 'ГКНГ' || t4 === 'НКГН') return `Удар в <b>К</b> завершит Идеальную Лесенку (16 урона)!`;
+    if (t4 === 'ГКНГ' || t4 === 'НКГН') return `Удар в <b>К</b> завершит Хитрую Лесенку (11 урона)!`;
     if (t4 === 'ГКНК') return `Удар в <b>Г</b> завершит V-combo (17 урона)!`;
     if (t4 === 'НКГК') return `Удар в <b>Н</b> завершит Горку (17 урона)!`;
   }
@@ -1294,7 +1313,7 @@ function renderFromState(state) {
   game.roundOver = !!state.roundOver;
   game.matchOver = !!state.matchOver;
   game.winner = state.winner || null;
-  game.comboStats = state.comboStats || {};
+  game.comboStats = migrateComboStats(state.comboStats || {});
   game.playerCombos = normalizeComboCounts(state.playerCombos);
   game.aiCombos = normalizeComboCounts(state.aiCombos);
   // power state
@@ -2034,7 +2053,8 @@ function renderAIStats() {
 function renderComboStats() {
   const el = document.getElementById('comboStats');
   if (!el) return;
-  const stats = (brain && brain.stats && brain.stats.comboStats) || {};
+  const stats = migrateComboStats((brain && brain.stats && brain.stats.comboStats) || {});
+  if (game && game.comboStats) migrateComboStats(game.comboStats);
   if (Object.keys(stats).length === 0) { el.innerHTML = '<b>Пока ни одного</b>'; return; }
   const byTier = { main: [], hard: [], epic: [] };
   for (const [key, s] of Object.entries(stats)) {
@@ -2784,6 +2804,7 @@ async function showStartSplash() {
   applyPlatformClass();
   brain = new AIBrain();
   await brain.load();
+  migrateComboStats(brain.stats.comboStats);
   await loadLogs();
   await Promise.all([showStartSplash(), loadModeSelectClip()]);
   initGame();

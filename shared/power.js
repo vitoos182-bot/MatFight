@@ -34,7 +34,7 @@
       'Молот': 15,
       'Зеркало': 15,
       'Четверка': 40,
-      'Идеальная Лесенка': 50,
+      'Хитрая Лесенка': 50,
     };
     if (map[combo.name] != null) return map[combo.name];
     return combo.tier === 'epic' ? 30 : 15;

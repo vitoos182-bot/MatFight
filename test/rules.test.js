@@ -27,27 +27,28 @@ function playP1(state, sequence) {
   return last;
 }
 
-test('checkCombo: Идеальная Лесенка Г-К-Н-Г-К', () => {
+test('checkCombo: Хитрая Лесенка Г-К-Н-Г-К', () => {
   const combo = Rules.checkCombo(['Г', 'К', 'Н', 'Г', 'К']);
-  assert.equal(combo.name, 'Идеальная Лесенка');
+  assert.equal(combo.name, 'Хитрая Лесенка');
   assert.equal(combo.length, 5);
-  assert.equal(combo.bonus, 13);
-  assert.equal(combo.totalBonus, 16);
-  assert.equal(combo.icon, '✨');
+  assert.equal(combo.bonus, 8);
+  assert.equal(combo.totalBonus, 11);
+  assert.equal(combo.icon, '💫');
+  assert.equal(combo.tier, 'hard');
 });
 
-test('checkCombo: Идеальная Лесенка Н-К-Г-Н-К', () => {
+test('checkCombo: Хитрая Лесенка Н-К-Г-Н-К', () => {
   const combo = Rules.checkCombo(['Н', 'К', 'Г', 'Н', 'К']);
-  assert.equal(combo.name, 'Идеальная Лесенка');
-  assert.equal(combo.bonus, 13);
-  assert.equal(combo.totalBonus, 16);
-  assert.equal(combo.icon, '✨');
+  assert.equal(combo.name, 'Хитрая Лесенка');
+  assert.equal(combo.bonus, 8);
+  assert.equal(combo.totalBonus, 11);
+  assert.equal(combo.icon, '💫');
 });
 
-test('checkCombo: Идеальная Лесенка определяется по хвосту длинной серии', () => {
+test('checkCombo: Хитрая Лесенка определяется по хвосту длинной серии', () => {
   const combo = Rules.checkCombo(['Н', 'Н', 'Г', 'К', 'Н', 'Г', 'К']);
-  assert.equal(combo.name, 'Идеальная Лесенка');
-  assert.equal(combo.bonus, 13);
+  assert.equal(combo.name, 'Хитрая Лесенка');
+  assert.equal(combo.bonus, 8);
 });
 
 test('checkCombo: Лесенка Г-К-Н и Н-К-Г', () => {
@@ -65,10 +66,10 @@ test('checkCombo: Г-К-Н-Г не даёт комбо (хвост К-Н-Г)', (
   assert.equal(Rules.checkCombo(['Г', 'К', 'Н', 'Г']), null);
 });
 
-test('checkCombo: Г-К-Н-К-Г — V-combo, а не Идеальная Лесенка', () => {
+test('checkCombo: Г-К-Н-К-Г — V-combo, а не Хитрая Лесенка', () => {
   const combo = Rules.checkCombo(['Г', 'К', 'Н', 'К', 'Г']);
   assert.equal(combo.name, 'V-combo');
-  assert.notEqual(combo.name, 'Идеальная Лесенка');
+  assert.notEqual(combo.name, 'Хитрая Лесенка');
   assert.equal(combo.length, 5);
   assert.equal(combo.bonus, 14);
   assert.equal(combo.totalBonus, 17);
@@ -108,7 +109,7 @@ test('checkCombo: Качели получили иконку ↕️', () => {
   assert.equal(combo.icon, '↕️');
 });
 
-test('resolvePvPSlot: 5-й удар серии Г-К-Н-Г-К наносит 18 урона', () => {
+test('resolvePvPSlot: 5-й удар серии Г-К-Н-Г-К наносит 13 урона', () => {
   const state = makeState();
   const sequence = [
     ['Г', 'К'],
@@ -119,13 +120,15 @@ test('resolvePvPSlot: 5-й удар серии Г-К-Н-Г-К наносит 18 
   ];
   const last = playP1(state, sequence);
   assert.equal(last.blocked, false);
-  assert.equal(last.damage, 18);
+  assert.equal(last.damage, 13);
   assert.equal(last.entry.baseDamage, 5);
-  assert.equal(last.entry.combo, 'Идеальная Лесенка +16');
-  assert.equal(last.entry.comboMeta.name, 'Идеальная Лесенка');
-  assert.equal(last.entry.comboMeta.icon, '✨');
-  assert.equal(last.entry.playerStreakTotalDamage, 31);
-  assert.equal(state.aiHP, 69);
+  assert.equal(last.entry.combo, 'Хитрая Лесенка +11');
+  assert.equal(last.entry.comboMeta.name, 'Хитрая Лесенка');
+  assert.equal(last.entry.comboMeta.icon, '💫');
+  assert.equal(last.entry.comboMeta.totalBonus, 11);
+  assert.equal(state.comboStats['Игрок 1: Хитрая Лесенка'].tier, 'hard');
+  assert.equal(last.entry.playerStreakTotalDamage, 26);
+  assert.equal(state.aiHP, 74);
 });
 
 test('resolvePvPSlot: Лесенка даёт 6 урона на 3-м ударе', () => {

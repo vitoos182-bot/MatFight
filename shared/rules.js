@@ -69,7 +69,7 @@
   //   totalBonus — полная награда комбо,
   //   bonus      — сколько нужно начислить именно в этот слот (каскад:
   //                Тройка поглощает Двойку, Четвёрка поглощает Тройку,
-  //                Молот включает две Двойки, Идеальная Лесенка поглощает Лесенку,
+  //                Молот включает две Двойки, Хитрая Лесенка поглощает Лесенку,
   //                Горка и V-combo тоже поглощают Лесенку).
   function checkCombo(zones) {
     const n = zones.length;
@@ -80,7 +80,7 @@
       return { length: 5, totalBonus: 17, bonus: 14, name: 'V-combo', tier: 'epic', icon: '🎢' };
     }
     if (n >= 5 && isIdealLestenka(zones)) {
-      return { length: 5, totalBonus: 16, bonus: 13, name: 'Идеальная Лесенка', tier: 'epic', icon: '✨' };
+      return { length: 5, totalBonus: 11, bonus: 8, name: 'Хитрая Лесенка', tier: 'hard', icon: '💫' };
     }
     if (n >= 4) {
       const z = zones.slice(-4);
