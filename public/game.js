@@ -2514,6 +2514,39 @@ function renderFighterGloves(canvasId, pose, opts, mirror) {
 
 let _STICKMAN3_IDLE = null;
 
+function _cubicBezierY(t, p1x, p1y, p2x, p2y) {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx;
+  const cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
+  const sampleX = (u) => ((ax * u + bx) * u + cx) * u;
+  const sampleDerivX = (u) => (3 * ax * u + 2 * bx) * u + cx;
+  let u = t;
+  for (let i = 0; i < 8; i++) {
+    const err = sampleX(u) - t;
+    if (Math.abs(err) < 1e-6) break;
+    const d = sampleDerivX(u);
+    if (Math.abs(d) < 1e-6) break;
+    u -= err / d;
+  }
+  if (u < 0 || u > 1 || Math.abs(sampleX(u) - t) > 1e-4) {
+    let lo = 0, hi = 1;
+    u = t;
+    for (let i = 0; i < 20; i++) {
+      u = (lo + hi) / 2;
+      if (sampleX(u) < t) lo = u; else hi = u;
+    }
+  }
+  return ((ay * u + by) * u + cy) * u;
+}
+
+function _easeFactor(t, ease) {
+  if (ease && typeof ease === 'object' && ease.type === 'cubic') {
+    return _cubicBezierY(t, ease.p1x, ease.p1y, ease.p2x, ease.p2y);
+  }
+  return t * t * (3 - 2 * t);
+}
+
 function _sampleStickPose(keyframes, frame) {
   if (!keyframes || !keyframes.length) return null;
   if (frame <= keyframes[0].frame) return keyframes[0].pose;
@@ -2522,7 +2555,7 @@ function _sampleStickPose(keyframes, frame) {
     if (frame >= a.frame && frame <= b.frame) {
       const span = Math.max(1, b.frame - a.frame);
       const t = (frame - a.frame) / span;
-      const e = t * t * (3 - 2 * t);
+      const e = _easeFactor(t, b.ease);
       const out = {};
       for (const k of Object.keys(a.pose)) {
         const p0 = a.pose[k], p1 = (b.pose && b.pose[k]) || p0;
@@ -2532,6 +2565,25 @@ function _sampleStickPose(keyframes, frame) {
     }
   }
   return keyframes[keyframes.length - 1].pose;
+}
+
+function _sampleClipPose(clip, frame) {
+  if (!clip || !clip.keyframes || !clip.keyframes.length) return null;
+  const keyframes = clip.keyframes;
+  const last = keyframes[keyframes.length - 1];
+  const duration = clip.durationFrames || last.frame;
+  if (duration > last.frame && frame > last.frame) {
+    const t = Math.min(1, (frame - last.frame) / (duration - last.frame));
+    const e = _easeFactor(t, keyframes[0].ease);
+    const from = last.pose, to = keyframes[0].pose;
+    const out = {};
+    for (const k of Object.keys(from)) {
+      const p0 = from[k], p1 = (to && to[k]) || p0;
+      out[k] = { x: p0.x + (p1.x - p0.x) * e, y: p0.y + (p1.y - p0.y) * e };
+    }
+    return out;
+  }
+  return _sampleStickPose(keyframes, Math.min(frame, last.frame));
 }
 
 function syncFighterGlovesVisibility() {
@@ -2662,21 +2714,28 @@ function _renderSplashPose(pose) {
   renderFighterGloves('splashAiGloves', pose, opts, true);
 }
 
+async function loadModeSelectClip() {
+  try {
+    const res = await fetch('start-animation.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const clip = data && data.clips && (data.clips.startAnimation || data.clips.idle);
+    if (clip && clip.keyframes) _startAnimClip = clip;
+  } catch (_) {}
+}
+
 async function showStartSplash() {
   const splash = document.getElementById('splash');
-  const fill = document.getElementById('splashHpFill');
-  const text = document.getElementById('splashHpText');
   const skipBtn = document.getElementById('splashSkip');
   if (!splash) return;
 
   let data = null;
   try {
-    const res = await fetch('start-animation.json', { cache: 'no-store' });
+    const res = await fetch('splash-animation.json', { cache: 'no-store' });
     if (res.ok) data = await res.json();
   } catch (_) {}
   const clip = data && data.clips && (data.clips.startAnimation || data.clips.idle);
   if (!clip || !clip.keyframes) { splash.classList.add('hidden'); return; }
-  _startAnimClip = clip;
 
   _loadGloveImgs();
   await new Promise((resolve) => {
@@ -2688,37 +2747,33 @@ async function showStartSplash() {
   });
 
   splash.classList.remove('hidden');
-  const duration = 2500; // 75 frames @ 30fps
   const srcDuration = clip.durationFrames || clip.keyframes[clip.keyframes.length - 1].frame || 45;
+  const fps = clip.fps || 30;
+  const duration = (srcDuration / fps) * 1000;
   const start = performance.now();
   let stopped = false;
-  window.__renderSplashFrame = (f) => _renderSplashPose(_sampleStickPose(clip.keyframes, f));
+  window.__renderSplashFrame = (f) => _renderSplashPose(_sampleClipPose(clip, f));
 
   return new Promise((resolve) => {
     const finish = () => {
       if (stopped) return;
       stopped = true;
       if (_splashRaf) { cancelAnimationFrame(_splashRaf); _splashRaf = null; }
-      fill.style.width = '100%';
-      text.textContent = '100 / 100';
-      _renderSplashPose(_sampleStickPose(clip.keyframes, srcDuration));
+      _renderSplashPose(_sampleClipPose(clip, srcDuration));
       splash.classList.add('hidden');
-      setTimeout(() => { splash.style.display = 'none'; resolve(); }, 480);
+      setTimeout(() => { splash.style.display = 'none'; resolve(); }, 250);
     };
     skipBtn.onclick = finish;
     const tick = (now) => {
       if (stopped) return;
       const t = Math.min(1, (now - start) / duration);
       const frame = t * srcDuration;
-      const hp = Math.round(t * 100);
-      fill.style.width = hp + '%';
-      text.textContent = hp + ' / 100';
-      _renderSplashPose(_sampleStickPose(clip.keyframes, frame));
+      _renderSplashPose(_sampleClipPose(clip, frame));
       if (t < 1) _splashRaf = requestAnimationFrame(tick);
       else finish();
     };
     _splashRaf = requestAnimationFrame(tick);
-    setTimeout(() => { if (!stopped) finish(); }, duration + 700);
+    setTimeout(() => { if (!stopped) finish(); }, duration + 500);
   });
 }
 
@@ -2727,7 +2782,7 @@ async function showStartSplash() {
   brain = new AIBrain();
   await brain.load();
   await loadLogs();
-  await showStartSplash();
+  await Promise.all([showStartSplash(), loadModeSelectClip()]);
   initGame();
   startModeSelectAnimation();
   initFighterGloves();
