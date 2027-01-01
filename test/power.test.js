@@ -344,3 +344,43 @@ test('resolvePowerTurn: logEntry.baseDamage is base when combo applies', () => {
   assert.equal(res.logEntry.aiStreakAfter, 0);
   assert.equal(res.logEntry.powerBoth, true);
 });
+
+test('powerContraStrike: 1.0 multiplier, streak/combo/power grow', () => {
+  const s = makeState();
+  s.phaseLog = [
+    { attacker: 'ai', aiAction: 'Г', aiActionType: 'attack', blocked: false },
+    { attacker: 'ai', aiAction: 'К', aiActionType: 'attack', blocked: false },
+    { attacker: 'ai', aiAction: 'Н', aiActionType: 'attack', blocked: false },
+    { attacker: 'ai', aiAction: 'К', aiActionType: 'attack', blocked: false },
+  ];
+  s.aiStreak = { zones: ['Г', 'К', 'Н', 'К'], length: 4, totalDamage: 10 };
+  const r = Power.powerContraStrike(s, 'ai', 'Г');
+  assert.equal(r.base, 5);
+  assert.equal(r.comboMeta.name, 'V-combo');
+  assert.equal(r.dmg, 19);
+  assert.equal(s.playerHP, 81);
+  assert.equal(s.aiStreak.length, 5);
+  assert.equal(s.aiStreak.totalDamage, 29);
+  assert.equal(s.aiPower, 30);
+  assert.equal(s.comboStats['AI: V-combo'].totalDamage, 19);
+});
+
+test('powerContraStrike: 100% power after contra activates standard Unchained', () => {
+  const s = makeState();
+  s.aiPower = 95;
+  s.phaseLog = [
+    { attacker: 'ai', aiAction: 'Г', aiActionType: 'attack', blocked: false },
+    { attacker: 'ai', aiAction: 'К', aiActionType: 'attack', blocked: false },
+    { attacker: 'ai', aiAction: 'Н', aiActionType: 'attack', blocked: false },
+    { attacker: 'ai', aiAction: 'Г', aiActionType: 'attack', blocked: false },
+  ];
+  s.aiStreak = { zones: ['Г', 'К', 'Н', 'Г'], length: 4, totalDamage: 10 };
+  const r = Power.powerContraStrike(s, 'ai', 'К');
+  assert.equal(r.comboMeta.name, 'Хитрая Лесенка');
+  assert.equal(r.dmg, 13);
+  assert.equal(s.aiPower, 100);
+  const act = Power.powerCheckActivation(s);
+  assert.equal(act.resonance, false);
+  assert.equal(s.aiPowerUnchained, true);
+  assert.equal(s.aiPowerHitsLeft, 2);
+});

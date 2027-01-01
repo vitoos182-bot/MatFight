@@ -161,6 +161,8 @@ function initGame() {
     aiPowerComboBase: 0,
     powerRisk: false,
     powerBusy: false,
+    powerContra: false,
+    powerContraOwner: null,
   };
   render();
 }
@@ -222,6 +224,8 @@ function startMode(opponent) {
     game.aiPowerUnchained = false;
     game.aiPowerHitsLeft = 0;
     game.aiPowerComboBase = 0;
+    game.powerContra = false;
+    game.powerContraOwner = null;
     game.powerPlayerTurn = true;
     game.powerWaitingSide = null;
     game.awaitingInitiative = false;
@@ -533,6 +537,17 @@ function powerStrike(side, zone, multiplier) {
   return r;
 }
 
+function powerContraStrike(side, zone) {
+  const r = Power.powerContraStrike(game, side, zone);
+  if (r.comboMeta) {
+    if (!brain.stats.comboStats) brain.stats.comboStats = {};
+    const comboKey = `${side === 'player' ? 'Ты' : 'AI'}: ${r.comboMeta.name}`;
+    if (game.comboStats && game.comboStats[comboKey]) brain.stats.comboStats[comboKey] = { ...game.comboStats[comboKey] };
+    brain.save();
+  }
+  return r;
+}
+
 function powerAddPower(side, amount) {
   return Power.powerAddPower(game, side, amount);
 }
@@ -567,8 +582,9 @@ function resolvePowerTurn(playerAction, aiAction) {
 function localAIPowerStrike(activeGame) {
   if (game !== activeGame || !game || game.mode !== 'power' || game.opponent !== 'ai') return;
   if (!(game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0)) return;
+  const isContra = !!game.powerContra;
   const zone = ZONES[Math.floor(Math.random() * 3)];
-  const r = powerStrike('ai', zone, 1.5);
+  const r = isContra ? powerContraStrike('ai', zone) : powerStrike('ai', zone, 1.5);
   game.aiPowerComboBase += r.dmg;
   game.aiPowerHitsLeft = Math.max(0, (game.aiPowerHitsLeft || 0) - 1);
   const logEntry = {
@@ -581,18 +597,24 @@ function localAIPowerStrike(activeGame) {
     blocked: false,
     damage: r.dmg,
     baseDamage: r.base,
-    combo: `${r.comboName ? r.comboName + ' ' : ''}НЕУДЕРЖИМОСТЬ ×1.5`,
+    combo: `${r.comboName ? r.comboName + ' ' : ''}${isContra ? 'КОНТРА ×1.0' : 'НЕУДЕРЖИМОСТЬ ×1.5'}`,
     comboMeta: r.comboMeta || null,
     playerComboMeta: null,
     aiComboMeta: r.comboMeta || null,
-    aiReasoning: 'Неудержимость AI: удар без ответа',
+    aiReasoning: isContra ? 'Контра: 2 безответных удара после провала Риска' : 'Неудержимость AI: удар без ответа',
     aiProbs: null,
     aiSplit: false,
     playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+    playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
     playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
     playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
+    playerDamage: 0, aiDamage: r.dmg,
+    playerBaseDamage: 0, aiBaseDamage: r.base,
+    playerCombo: '', aiCombo: r.comboName,
+    playerBlocked: false, aiBlocked: false,
     powerAIBlocked: false, powerAIDamage: r.dmg, powerAICombo: r.comboName,
     unchained: true,
+    contra: isContra,
   };
   game.phaseLog.push(logEntry);
   if (game.currentPhase) game.currentPhase.slots.push(logEntry);
@@ -601,6 +623,7 @@ function localAIPowerStrike(activeGame) {
   saveLogs();
   if (game.playerHP <= 0) {
     game.aiPowerUnchained = false; game.aiPowerHitsLeft = 0; game.aiPowerComboBase = 0;
+    game.powerContra = false; game.powerContraOwner = null;
     game.powerBusy = false;
     render();
     setTimeout(() => koWin('ai'), 700);
@@ -615,11 +638,19 @@ function localAIPowerStrike(activeGame) {
   }
   game.aiPowerUnchained = false;
   game.aiPowerHitsLeft = 0;
-  game.aiPowerComboBase = 0;
-  game.aiPower = 0;
-  game.aiStreak = newStreak();
   game.powerBusy = false;
   game.powerWaitingSide = null;
+  if (isContra) {
+    game.aiPowerComboBase = game.aiPowerComboBase || 0;
+    game.powerContra = false;
+    game.powerContraOwner = null;
+    powerCheckActivation();
+    if (maybeRunLocalAIPowerUnchained(activeGame)) return;
+  } else {
+    game.aiPowerComboBase = 0;
+    game.aiPower = 0;
+    game.aiStreak = newStreak();
+  }
   render();
 }
 
@@ -629,7 +660,7 @@ function maybeRunLocalAIPowerUnchained(activeGame) {
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
   render();
-  setTimeout(() => localAIPowerStrike(activeGame), 450);
+  setTimeout(() => localAIPowerStrike(activeGame), game.powerContra ? 1000 : 450);
   return true;
 }
 
@@ -690,13 +721,14 @@ function doPowerAttack(zone) {
     return;
   }
   if (game.powerHitsLeft <= 0 || game.powerBusy) return;
+  const isContra = !!game.powerContra;
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
-  const r = powerStrike('player', zone, 1.5);
+  const r = isContra ? powerContraStrike('player', zone) : powerStrike('player', zone, 1.5);
   game.powerComboBase += r.dmg;
   game.powerHitsLeft--;
   // Во время "Неудержимости" бот не может атаковать — он только защищается (но защита не работает).
-  const aiAction = { type: 'defend', zone: ZONES[Math.floor(Math.random() * 3)], reasoning: 'Неудержимость: бот не может ответить' };
+  const aiAction = { type: 'defend', zone: ZONES[Math.floor(Math.random() * 3)], reasoning: isContra ? 'Контра: бот не может ответить' : 'Неудержимость: бот не может ответить' };
   let aDamage = 0, aCombo = '';
   const logEntry = {
     slot: game.slot,
@@ -708,15 +740,24 @@ function doPowerAttack(zone) {
     blocked: false,
     damage: r.dmg,
     baseDamage: r.base,
-    combo: `${r.comboName ? r.comboName + ' ' : ''}НЕУДЕРЖИМОСТЬ ×1.5`,
+    combo: `${r.comboName ? r.comboName + ' ' : ''}${isContra ? 'КОНТРА ×1.0' : 'НЕУДЕРЖИМОСТЬ ×1.5'}`,
+    comboMeta: r.comboMeta || null,
+    playerComboMeta: r.comboMeta || null,
+    aiComboMeta: null,
     aiReasoning: aiAction.reasoning || 'Power ход',
     aiProbs: null,
     aiSplit: aiAction.zone && aiAction.zone.length === 2,
     playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+    playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
     playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
     playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
+    playerDamage: r.dmg, aiDamage: aDamage,
+    playerBaseDamage: r.base, aiBaseDamage: 0,
+    playerCombo: r.comboName, aiCombo: aCombo,
+    playerBlocked: false, aiBlocked: false,
     powerAIBlocked: false, powerAIDamage: aDamage, powerAICombo: aCombo,
     unchained: true,
+    contra: isContra,
   };
   game.phaseLog.push(logEntry);
   if (game.currentPhase) game.currentPhase.slots.push(logEntry);
@@ -725,7 +766,13 @@ function doPowerAttack(zone) {
   game.powerBusy = false;
   saveLogs();
   if (game.aiHP <= 0 || game.playerHP <= 0) { render(); setTimeout(() => koWin(game.aiHP <= 0 ? 'player' : 'ai'), 700); return; }
-  if (game.powerHitsLeft <= 0) game.powerUnchained = true;
+  if (game.powerHitsLeft <= 0) {
+    if (isContra) {
+      game.powerUnchained = false; game.powerHitsLeft = 0;
+      game.powerContra = false; game.powerContraOwner = null;
+      powerCheckActivation();
+    } else game.powerUnchained = true;
+  }
   render();
 }
 
@@ -782,17 +829,27 @@ function doPowerRiskAttack(zone) {
     game.powerComboBase = 0;
     game.playerPower = 0;
     game.playerStreak = newStreak();
+    game.aiPowerUnchained = true;
+    game.aiPowerHitsLeft = 2;
+    game.powerContra = true;
+    game.powerContraOwner = 'ai';
     const entry = {
-      slot: game.slot, attacker: 'ai', playerAction: zone, aiAction: aiDef.move,
+      slot: game.slot, attacker: 'player', playerAction: zone, aiAction: aiDef.move,
       playerActionType: 'attack', aiActionType: 'defend',
       blocked: true, damage: 0, baseDamage: 0, combo: 'РИСК не удался',
       aiReasoning: 'AI угадал зону при риске', playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+      playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
       playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
+      playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
+      playerDamage: 0, aiDamage: 0, playerBaseDamage: 0, aiBaseDamage: 0,
+      playerCombo: '', aiCombo: '', playerBlocked: true, aiBlocked: false,
+      riskFailed: true, contraPending: true,
     };
     game.phaseLog.push(entry);
     if (game.currentPhase) game.currentPhase.slots.push(entry);
     game.slot++;
-    render();
+    saveLogs();
+    maybeRunLocalAIPowerUnchained(game);
     return;
   }
   const nextHit = game.playerStreak.length + 1;
@@ -1328,6 +1385,8 @@ function renderFromState(state) {
     game.aiPowerUnchained = !!state.aiPowerUnchained;
     game.aiPowerHitsLeft = Number(state.aiPowerHitsLeft || 0);
     game.aiPowerComboBase = Number(state.aiPowerComboBase || 0);
+    game.powerContra = !!state.powerContra;
+    game.powerContraOwner = state.powerContraOwner || null;
     game.powerPending = state.powerPending || { p1: null, p2: null };
     game.powerWaitingSide = state.powerWaitingSide || null;
     game.powerBusy = false;
@@ -1891,7 +1950,7 @@ function renderControls() {
     const myHitsLeft = mySide === 'p1' ? (game.powerHitsLeft || 0) : (game.aiPowerHitsLeft || 0);
 
     if (oppUnchained) {
-      c.innerHTML = `<div class="prompt">⚡ Неудержимость оппонента: удар нельзя заблокировать. Жди...</div>
+      c.innerHTML = `<div class="prompt">${game.powerContra ? '⚡ Контра оппонента: 2 безответных удара (×1.0). Жди...' : '⚡ Неудержимость оппонента: удар нельзя заблокировать. Жди...'}</div>
         <div class="btn-row power-controls-disabled">
           <button class="btn-attack" disabled>Г</button>
           <button class="btn-attack" disabled>К</button>
@@ -1909,7 +1968,7 @@ function renderControls() {
       return;
     }
     if (myUnchained) {
-      c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ НЕУДЕРЖИМОСТЬ! Удар ${2 - myHitsLeft + 1}/2 (×1.5)</div>
+      c.innerHTML = `<div class="prompt" style="color:#e67e22">${game.powerContra ? `⚡ КОНТРА! Удар ${2 - myHitsLeft + 1}/2 (×1.0)` : `⚡ НЕУДЕРЖИМОСТЬ! Удар ${2 - myHitsLeft + 1}/2 (×1.5)`}</div>
         <div class="btn-row">
           <button class="btn-attack" onclick="doPowerAttack('Г')">Г</button>
           <button class="btn-attack" onclick="doPowerAttack('К')">К</button>

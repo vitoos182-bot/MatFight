@@ -127,6 +127,12 @@
     return { dmg, comboName, comboPower, base, comboMeta, combo };
   }
 
+  function powerContraStrike(state, side, zone) {
+    const r = powerStrike(state, side, zone, 1);
+    if (r.comboPower > 0) powerAddPower(state, side, r.comboPower);
+    return r;
+  }
+
   function powerAddPower(state, side, amount) {
     if (side === 'player') state.playerPower = Math.min(100, (state.playerPower || 0) + amount);
     else state.aiPower = Math.min(100, (state.aiPower || 0) + amount);
@@ -233,6 +239,7 @@
     checkPowerBlock,
     powerComboBonus,
     powerStrike,
+    powerContraStrike,
     powerAddPower,
     powerCheckActivation,
     resolvePowerTurn,
