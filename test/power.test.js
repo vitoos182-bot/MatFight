@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Power = require('../shared/power.js');
+const Server = require('../server.js');
 
 function makeState() {
   return {
@@ -383,4 +384,114 @@ test('powerContraStrike: 100% power after contra activates standard Unchained', 
   assert.equal(act.resonance, false);
   assert.equal(s.aiPowerUnchained, true);
   assert.equal(s.aiPowerHitsLeft, 2);
+});
+
+test('riskMultiplier: ×2 until 5th hit, ×3 from 5th hit onward', () => {
+  assert.equal(Power.riskMultiplier(1), 2);
+  assert.equal(Power.riskMultiplier(4), 2);
+  assert.equal(Power.riskMultiplier(5), 3);
+  assert.equal(Power.riskMultiplier(7), 3);
+});
+
+test('multi-risk: successful risks keep streak/unchained and escalate ×2 → ×3', () => {
+  const s = makeState();
+  s.powerUnchained = true;
+  s.powerHitsLeft = 0;
+  s.phaseLog = [
+    { attacker: 'player', playerAction: 'Г', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'Н', playerActionType: 'attack', blocked: false },
+    { attacker: 'player', playerAction: 'К', playerActionType: 'attack', blocked: false },
+  ];
+  s.playerStreak = { zones: ['Г', 'К', 'Н', 'К'], length: 4, totalDamage: 10 };
+  const r1 = Power.powerStrike(s, 'player', 'Г', Power.riskMultiplier(s.playerStreak.length + 1));
+  assert.equal(r1.dmg, 57);
+  assert.equal(s.playerStreak.length, 5);
+  assert.equal(s.powerUnchained, true);
+  assert.equal(s.powerHitsLeft, 0);
+
+  const r2 = Power.powerStrike(s, 'player', 'Н', Power.riskMultiplier(s.playerStreak.length + 1));
+  assert.equal(r2.base, 6);
+  assert.equal(r2.dmg, 18);
+  assert.equal(s.playerStreak.length, 6);
+});
+
+function serverRiskFail(owner) {
+  const s = Server.createGameState('power');
+  const victim = owner === 'p1' ? 'p2' : 'p1';
+  if (owner === 'p1') {
+    s.powerUnchained = true;
+    s.powerHitsLeft = 0;
+    s.playerPower = 100;
+    s.playerStreak = { zones: ['Г'], length: 1, totalDamage: 1 };
+    s.powerRisk = true;
+  } else {
+    s.aiPowerUnchained = true;
+    s.aiPowerHitsLeft = 0;
+    s.aiPower = 100;
+    s.aiStreak = { zones: ['Г'], length: 1, totalDamage: 1 };
+    s.aiPowerRisk = true;
+  }
+  const room = { gameState: s };
+  Server.applyPowerAction(room, owner, { kind: 'powerAction', actionType: 'attack', zone: 'Г' });
+  Server.applyPowerAction(room, victim, { kind: 'powerAction', actionType: 'defend', zone: 'Г' });
+  return { s, room, victim };
+}
+
+test('server manual contra: failed Risk requests 2 manual zones from victim, no auto hits', () => {
+  for (const owner of ['p1', 'p2']) {
+    const { s, victim } = serverRiskFail(owner);
+    assert.deepEqual(s.powerContraPending, { side: victim, hitsLeft: 2 });
+    assert.equal(s.powerContra, true);
+    assert.equal(s.powerContraOwner, victim);
+    assert.equal(s.powerWaitingSide, victim);
+    assert.equal(s.phaseLog.length, 1);
+    assert.equal(s.phaseLog[0].riskFailed, true);
+    assert.equal(s.phaseLog[0].contraPending, true);
+    assert.equal(s.phaseLog.filter(e => e.contra).length, 0);
+    const loser = owner === 'p1' ? 'playerPower' : 'aiPower';
+    assert.equal(s[loser], 0);
+    const loserStreak = owner === 'p1' ? 'playerStreak' : 'aiStreak';
+    assert.equal(s[loserStreak].length, 0);
+    assert.equal(Server.isActionAllowed(s, owner, { kind: 'powerAction', actionType: 'attack', zone: 'Г' }), false);
+    assert.equal(Server.isActionAllowed(s, owner, { kind: 'powerContraAction', zone: 'Г' }), false);
+    assert.equal(Server.isActionAllowed(s, victim, { kind: 'powerContraAction', zone: 'Г' }), true);
+  }
+});
+
+test('server manual contra: 2 hits ×1.0 into victim streak/combo/power, ≥1s pause, continuation', () => {
+  const { s, victim } = serverRiskFail('p2');
+  assert.equal(s.playerHP, 300);
+  assert.equal(Server.applyContraAction(s, victim, 'Г'), true);
+  const first = s.phaseLog[s.phaseLog.length - 1];
+  assert.equal(first.damage, 1);
+  assert.equal(first.baseDamage, 1);
+  assert.equal(first.combo, 'КОНТРА ×1.0');
+  assert.equal(first.contra, true);
+  assert.equal(first.unchainedOwner, victim);
+  assert.deepEqual(s.powerContraPending, { side: victim, hitsLeft: 1 });
+  assert.equal(s.playerStreak.length, 1);
+
+  assert.equal(Server.applyContraAction(s, victim, 'К'), false);
+  assert.equal(s.phaseLog.length, 2);
+  assert.equal(s.powerContraPending.hitsLeft, 1);
+
+  s.lastContraAt = Date.now() - 1001;
+  s.playerPower = 100;
+  assert.equal(Server.applyContraAction(s, victim, 'К'), true);
+  const second = s.phaseLog[s.phaseLog.length - 1];
+  assert.equal(second.damage, 2);
+  assert.equal(second.baseDamage, 2);
+  assert.equal(second.contra, true);
+  assert.equal(s.playerStreak.length, 2);
+  assert.equal(s.playerStreak.totalDamage, 3);
+  assert.equal(s.powerContraPending, null);
+  assert.equal(s.powerContra, false);
+  assert.equal(s.powerWaitingSide, null);
+  assert.equal(s.aiHP, 297);
+  assert.equal(s.aiPower, 0);
+  assert.equal(s.playerPower, 100);
+  assert.equal(s.powerUnchained, true);
+  assert.equal(s.powerHitsLeft, 2);
+  assert.equal(s.phaseLog.filter(e => e.contra).length, 2);
 });

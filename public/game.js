@@ -163,6 +163,9 @@ function initGame() {
     powerBusy: false,
     powerContra: false,
     powerContraOwner: null,
+    powerContraPending: null,
+    powerRiskPending: null,
+    aiPowerRiskPending: null,
   };
   render();
 }
@@ -226,6 +229,9 @@ function startMode(opponent) {
     game.aiPowerComboBase = 0;
     game.powerContra = false;
     game.powerContraOwner = null;
+    game.powerContraPending = null;
+    game.powerRiskPending = null;
+    game.aiPowerRiskPending = null;
     game.powerPlayerTurn = true;
     game.powerWaitingSide = null;
     game.awaitingInitiative = false;
@@ -623,13 +629,14 @@ function localAIPowerStrike(activeGame) {
   saveLogs();
   if (game.playerHP <= 0) {
     game.aiPowerUnchained = false; game.aiPowerHitsLeft = 0; game.aiPowerComboBase = 0;
-    game.powerContra = false; game.powerContraOwner = null;
+    game.powerContra = false; game.powerContraOwner = null; game.powerContraPending = null;
     game.powerBusy = false;
     render();
     setTimeout(() => koWin('ai'), 700);
     return;
   }
   if (game.aiPowerHitsLeft > 0) {
+    if (game.powerContraPending) game.powerContraPending.hitsLeft = game.aiPowerHitsLeft;
     game.powerBusy = true;
     game.powerWaitingSide = 'player';
     render();
@@ -644,6 +651,7 @@ function localAIPowerStrike(activeGame) {
     game.aiPowerComboBase = game.aiPowerComboBase || 0;
     game.powerContra = false;
     game.powerContraOwner = null;
+    game.powerContraPending = null;
     powerCheckActivation();
     if (maybeRunLocalAIPowerUnchained(activeGame)) return;
   } else {
@@ -666,9 +674,16 @@ function maybeRunLocalAIPowerUnchained(activeGame) {
 
 function doPowerAction(type, zone) {
   if (!game || game.mode !== 'power') return;
-  if (game.awaitingNextRound || game.powerBusy) return;
+  if (game.awaitingNextRound || game.powerBusy || game.powerContraPending) return;
   if (isNetMode()) {
     const my = myNetSide();
+    const myRiskDefense = (my === 'p2' && !!game.powerRiskPending) || (my === 'p1' && !!game.aiPowerRiskPending);
+    if (myRiskDefense && type === 'defend') {
+      sendAction({ kind: 'powerAction', actionType: 'defend', zone });
+      game.powerWaitingSide = my;
+      render();
+      return;
+    }
     if (game.powerPending && game.powerPending[my]) return;
     if (game.powerUnchained || game.powerHitsLeft > 0 || game.aiPowerUnchained || game.aiPowerHitsLeft > 0) return;
     sendAction({ kind: 'powerAction', actionType: type, zone });
@@ -699,11 +714,28 @@ function doPowerAction(type, zone) {
 }
 
 let lastPowerUnchainedClickAt = 0;
+let lastPowerContraClickAt = 0;
 function myPowerUnchainedState() {
   const my = isNetMode() ? myNetSide() : 'p1';
   return my === 'p1'
     ? { unchained: !!game.powerUnchained, hitsLeft: game.powerHitsLeft || 0, risk: !!game.powerRisk }
     : { unchained: !!game.aiPowerUnchained, hitsLeft: game.aiPowerHitsLeft || 0, risk: !!game.aiPowerRisk };
+}
+function doPowerContraAction(zone) {
+  if (!game || game.mode !== 'power' || !game.powerContraPending || !ZONES.includes(zone)) return;
+  const myContra = isNetMode() ? game.powerContraPending.side === myNetSide() : game.powerContraPending.side === 'player';
+  if (!myContra) return;
+  if (isNetMode()) {
+    if (Date.now() - lastPowerContraClickAt < 1100) {
+      showNetBanner('⏳ Пауза 1с между ударами контры', 'error');
+      return;
+    }
+    lastPowerContraClickAt = Date.now();
+    sendAction({ kind: 'powerContraAction', zone });
+    render();
+    return;
+  }
+  doPowerAttack(zone);
 }
 function doPowerAttack(zone) {
   if (!game || game.mode !== 'power') return;
@@ -722,6 +754,8 @@ function doPowerAttack(zone) {
   }
   if (game.powerHitsLeft <= 0 || game.powerBusy) return;
   const isContra = !!game.powerContra;
+  if (isContra && Date.now() - lastPowerContraClickAt < 1100) return;
+  if (isContra) lastPowerContraClickAt = Date.now();
   game.powerBusy = true;
   game.powerWaitingSide = 'player';
   const r = isContra ? powerContraStrike('player', zone) : powerStrike('player', zone, 1.5);
@@ -769,15 +803,17 @@ function doPowerAttack(zone) {
   if (game.powerHitsLeft <= 0) {
     if (isContra) {
       game.powerUnchained = false; game.powerHitsLeft = 0;
-      game.powerContra = false; game.powerContraOwner = null;
+      game.powerContra = false; game.powerContraOwner = null; game.powerContraPending = null;
       powerCheckActivation();
     } else game.powerUnchained = true;
+  } else if (game.powerContraPending) {
+    game.powerContraPending.hitsLeft = game.powerHitsLeft;
   }
   render();
 }
 
 function doPowerFinish() {
-  if (game.mode !== 'power') return;
+  if (game.mode !== 'power' || game.powerContraPending) return;
   if (isNetMode()) {
     const st = myPowerUnchainedState();
     if (!st.unchained || st.hitsLeft > 0 || st.risk) return;
@@ -796,7 +832,7 @@ function doPowerFinish() {
 }
 
 function doPowerRisk() {
-  if (game.mode !== 'power') return;
+  if (game.mode !== 'power' || game.powerContraPending) return;
   if (isNetMode()) {
     const st = myPowerUnchainedState();
     if (!st.unchained || st.hitsLeft > 0 || st.risk) return;
@@ -808,21 +844,16 @@ function doPowerRisk() {
   renderControls();
 }
 
-function doPowerRiskAttack(zone) {
-  if (game.mode !== 'power') return;
-  if (isNetMode()) {
-    const st = myPowerUnchainedState();
-    if (!st.risk) return;
-    sendAction({ kind: 'powerAction', actionType: 'attack', zone });
-    return;
-  }
-  if (!game.powerRisk) return;
-  game.powerWaitingSide = 'player';
-  const aiDef = (brain && brain.chooseDefense)
-    ? brain.chooseDefense(0, true, game.playerStreak, gameStateArg())
-    : { move: ZONES[Math.floor(Math.random() * 3)] };
-  const blocked = powerCovered(aiDef.move).includes(zone);
+function resolveLocalRiskOutcome(zone, def, activeGame) {
+  if (game !== activeGame || game.mode !== 'power') return;
+  const aiDefMove = typeof def === 'string' ? def : (def && def.move);
+  const aiDefReasoning = (def && def.reasoning) || 'AI защита при риске';
+  if (!aiDefMove) return;
+  const blocked = powerCovered(aiDefMove).includes(zone);
+  game.powerRiskPending = null;
   game.powerRisk = false;
+  game.powerBusy = false;
+  game.powerWaitingSide = null;
   if (blocked) {
     game.powerUnchained = false;
     game.powerHitsLeft = 0;
@@ -833,11 +864,14 @@ function doPowerRiskAttack(zone) {
     game.aiPowerHitsLeft = 2;
     game.powerContra = true;
     game.powerContraOwner = 'ai';
+    game.powerContraPending = { side: 'ai', hitsLeft: 2 };
+    lastPowerContraClickAt = 0;
     const entry = {
-      slot: game.slot, attacker: 'player', playerAction: zone, aiAction: aiDef.move,
+      slot: game.slot, attacker: 'player', playerAction: zone, aiAction: aiDefMove,
       playerActionType: 'attack', aiActionType: 'defend',
       blocked: true, damage: 0, baseDamage: 0, combo: 'РИСК не удался',
-      aiReasoning: 'AI угадал зону при риске', playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+      aiReasoning: aiDefReasoning,
+      playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
       playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
       playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
       playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
@@ -853,25 +887,65 @@ function doPowerRiskAttack(zone) {
     return;
   }
   const nextHit = game.playerStreak.length + 1;
-  const mult = nextHit >= 5 ? 3 : 2;
+  const mult = Power.riskMultiplier(nextHit);
   const r = powerStrike('player', zone, mult);
   game.powerComboBase += r.dmg;
   const entry = {
-    slot: game.slot, attacker: 'player', playerAction: zone, aiAction: aiDef.move,
+    slot: game.slot, attacker: 'player', playerAction: zone, aiAction: aiDefMove,
     playerActionType: 'attack', aiActionType: 'defend',
     blocked: false, damage: r.dmg, baseDamage: r.base,
     combo: `${r.comboName ? r.comboName + ' ' : ''}РИСК ×${mult}`,
-    aiReasoning: 'AI не угадал зону при риске', playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+    comboMeta: r.comboMeta || null,
+    playerComboMeta: r.comboMeta || null,
+    aiComboMeta: null,
+    aiReasoning: aiDefReasoning, playerHPAfter: game.playerHP, aiHPAfter: game.aiHP,
+    playerStreakAfter: game.playerStreak.length, aiStreakAfter: game.aiStreak.length,
     playerStreakTotalDamage: game.playerStreak.totalDamage, aiStreakTotalDamage: game.aiStreak.totalDamage,
     playerPowerAfter: game.playerPower, aiPowerAfter: game.aiPower,
-    unchained: true,
+    playerDamage: r.dmg, aiDamage: 0, playerBaseDamage: r.base, aiBaseDamage: 0,
+    playerCombo: r.comboName, aiCombo: '', playerBlocked: false, aiBlocked: false,
+    unchained: true, riskSuccess: true,
   };
   game.phaseLog.push(entry);
   if (game.currentPhase) game.currentPhase.slots.push(entry);
   game.slot++;
+  game.powerUnchained = true;
+  game.powerHitsLeft = 0;
   saveLogs();
   if (game.aiHP <= 0) { render(); setTimeout(() => koWin('player'), 700); return; }
   render();
+}
+
+function doPowerRiskAttack(zone) {
+  if (game.mode !== 'power') return;
+  if (isNetMode()) {
+    const st = myPowerUnchainedState();
+    if (!st.risk) return;
+    sendAction({ kind: 'powerAction', actionType: 'attack', zone });
+    game.powerRisk = false;
+    game.powerRiskPending = { owner: myNetSide(), zone };
+    render();
+    return;
+  }
+  if (!game.powerRisk || game.powerRiskPending) return;
+  game.powerRisk = false;
+  game.powerRiskPending = { owner: 'player', zone };
+  game.powerBusy = true;
+  game.powerWaitingSide = 'ai';
+  render();
+  const activeGame = game;
+  setTimeout(() => {
+    if (game !== activeGame || game.mode !== 'power' || !game.powerRiskPending) return;
+    let def;
+    if (brain && brain.chooseDefense) {
+      def = brain.chooseDefense(game.slot, !game.aiSplitUsed, game.playerStreak, gameStateArg());
+      if (def && def.isSplit) game.aiSplitUsed = true;
+      if (def) def.reasoning = `Риск: ${def.reasoning || 'AI выбирает защиту'}`;
+    } else {
+      def = { move: ZONES[Math.floor(Math.random() * 3)], reasoning: 'Риск: AI выбирает защиту' };
+    }
+    resolveLocalRiskOutcome(zone, def, activeGame);
+  }, 600);
 }
 
 /* ===== Действия ===== */
@@ -957,6 +1031,9 @@ function isMyNetTurn() {
   const me = myNetSide();
   if (st.mode === 'power') {
     if (st.matchOver) return false;
+    if (st.powerContraPending) return st.powerContraPending.side === me;
+    if (st.powerRiskPending) return me === 'p2';
+    if (st.aiPowerRiskPending) return me === 'p1';
     // unchained/risk: only owner acts
     if ((st.powerUnchained && (st.powerHitsLeft || 0) > 0) || (st.powerRisk && st.powerUnchained)) return me === 'p1';
     if ((st.aiPowerUnchained && (st.aiPowerHitsLeft || 0) > 0) || (st.aiPowerRisk && st.aiPowerUnchained)) return me === 'p2';
@@ -1387,6 +1464,9 @@ function renderFromState(state) {
     game.aiPowerComboBase = Number(state.aiPowerComboBase || 0);
     game.powerContra = !!state.powerContra;
     game.powerContraOwner = state.powerContraOwner || null;
+    game.powerContraPending = state.powerContraPending || null;
+    game.powerRiskPending = state.powerRiskPending || null;
+    game.aiPowerRiskPending = state.aiPowerRiskPending || null;
     game.powerPending = state.powerPending || { p1: null, p2: null };
     game.powerWaitingSide = state.powerWaitingSide || null;
     game.powerBusy = false;
@@ -1469,6 +1549,7 @@ function renderHeader() {
     const aActive = (aUnch && !aDecision) || aRisk || aDecision;
     if (game.matchOver) hr.textContent = 'Матч завершён';
     else if (pActive || aActive) hr.textContent = (pActive ? (me === 'p1') : (me === 'p2')) ? '⚔ Твой ход' : '⏳ Ход оппонента';
+    else if (st.powerContraPending) hr.textContent = st.powerContraPending.side === me ? '⚔ Твоя контра' : '⏳ Ждём контру';
     else if (mySubmitted) hr.textContent = '⏳ Ждём оппонента';
     else if (oppSubmitted) hr.textContent = '⚔ Твой ход';
     else hr.textContent = '⚔ Твой ход';
@@ -1945,9 +2026,62 @@ function renderControls() {
     const myUnchained = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) > 0) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0);
     const oppUnchained = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) > 0) : (!!game.powerUnchained && (game.powerHitsLeft || 0) > 0);
     const myRisk = mySide === 'p1' ? !!game.powerRisk : !!game.aiPowerRisk;
-    const myDecision = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk && !game.aiPowerRisk) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk && !game.powerRisk);
-    const oppDecision = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk && !game.powerRisk) : (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk && !game.aiPowerRisk);
+    const myDecision = mySide === 'p1' ? (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk && !game.aiPowerRisk && !game.powerRiskPending && !game.aiPowerRiskPending && !game.powerContraPending) : (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk && !game.powerRisk && !game.powerRiskPending && !game.aiPowerRiskPending && !game.powerContraPending);
+    const oppDecision = mySide === 'p1' ? (!!game.aiPowerUnchained && (game.aiPowerHitsLeft || 0) === 0 && !game.aiPowerRisk && !game.powerRisk && !game.powerRiskPending && !game.aiPowerRiskPending && !game.powerContraPending) : (!!game.powerUnchained && (game.powerHitsLeft || 0) === 0 && !game.powerRisk && !game.aiPowerRisk && !game.powerRiskPending && !game.aiPowerRiskPending && !game.powerContraPending);
     const myHitsLeft = mySide === 'p1' ? (game.powerHitsLeft || 0) : (game.aiPowerHitsLeft || 0);
+    const myRiskDefense = mySide === 'p1' ? !!game.aiPowerRiskPending : !!game.powerRiskPending;
+    const oppRiskDefense = mySide === 'p1' ? !!game.powerRiskPending : !!game.aiPowerRiskPending;
+    const myRiskZone = myRiskDefense ? ((mySide === 'p1' ? game.aiPowerRiskPending : game.powerRiskPending).zone || '') : '';
+    const oppRiskZone = oppRiskDefense ? ((mySide === 'p1' ? game.powerRiskPending : game.aiPowerRiskPending).zone || '') : '';
+
+    if (game.powerContraPending) {
+      const hitsLeft = game.powerContraPending.hitsLeft || 0;
+      const myContra = net ? game.powerContraPending.side === mySide : game.powerContraPending.side === 'player';
+      if (myContra) {
+        c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ КОНТРА! Удар ${3 - hitsLeft}/2 — выбери зону (×1.0)</div>
+          <div class="btn-row">
+            <button class="btn-attack" onclick="doPowerContraAction('Г')">Г</button>
+            <button class="btn-attack" onclick="doPowerContraAction('К')">К</button>
+            <button class="btn-attack" onclick="doPowerContraAction('Н')">Н</button>
+          </div>`;
+      } else {
+        c.innerHTML = `<div class="prompt">⏳ Оппонент бьёт контру (${hitsLeft} уд. осталось)... Ждём…</div>
+          <div class="btn-row power-controls-disabled">
+            <button class="btn-attack" disabled>Г</button>
+            <button class="btn-attack" disabled>К</button>
+            <button class="btn-attack" disabled>Н</button>
+          </div>
+          <div class="btn-row power-controls-disabled">
+            <button class="btn-defend" disabled>Г</button>
+            <button class="btn-defend" disabled>К</button>
+            <button class="btn-defend" disabled>Н</button>
+          </div>`;
+      }
+      return;
+    }
+    if (myRiskDefense) {
+      c.innerHTML = `<div class="prompt" style="color:#e67e22">⚡ Оппонент рискует (атака ${myRiskZone})! Выбери защиту</div>
+        <div class="btn-row">
+          <button class="btn-defend" onclick="doPowerAction('defend', 'Г')">Защита Г</button>
+          <button class="btn-defend" onclick="doPowerAction('defend', 'К')">Защита К</button>
+          <button class="btn-defend" onclick="doPowerAction('defend', 'Н')">Защита Н</button>
+        </div>`;
+      return;
+    }
+    if (oppRiskDefense) {
+      c.innerHTML = `<div class="prompt">⏳ Оппонент выбирает защиту от риска (${oppRiskZone})...</div>
+        <div class="btn-row power-controls-disabled">
+          <button class="btn-attack" disabled>Г</button>
+          <button class="btn-attack" disabled>К</button>
+          <button class="btn-attack" disabled>Н</button>
+        </div>
+        <div class="btn-row power-controls-disabled">
+          <button class="btn-defend" disabled>Г</button>
+          <button class="btn-defend" disabled>К</button>
+          <button class="btn-defend" disabled>Н</button>
+        </div>`;
+      return;
+    }
 
     if (oppUnchained) {
       c.innerHTML = `<div class="prompt">${game.powerContra ? '⚡ Контра оппонента: 2 безответных удара (×1.0). Жди...' : '⚡ Неудержимость оппонента: удар нельзя заблокировать. Жди...'}</div>
@@ -2346,6 +2480,15 @@ document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const key = e.key.toLowerCase();
   if (game.mode === 'power') {
+    if (game.powerContraPending) {
+      const myContra = isNetMode() ? game.powerContraPending.side === myNetSide() : game.powerContraPending.side === 'player';
+      if (myContra) {
+        if (key === '1') doPowerContraAction('Г');
+        if (key === '2') doPowerContraAction('К');
+        if (key === '3') doPowerContraAction('Н');
+      }
+      return;
+    }
     if (game.powerHitsLeft > 0) {
       if (key === '1') doPowerAttack('Г');
       if (key === '2') doPowerAttack('К');

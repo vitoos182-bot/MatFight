@@ -127,6 +127,10 @@
     return { dmg, comboName, comboPower, base, comboMeta, combo };
   }
 
+  function riskMultiplier(nextHit) {
+    return nextHit >= 5 ? 3 : 2;
+  }
+
   function powerContraStrike(state, side, zone) {
     const r = powerStrike(state, side, zone, 1);
     if (r.comboPower > 0) powerAddPower(state, side, r.comboPower);
@@ -239,6 +243,7 @@
     checkPowerBlock,
     powerComboBonus,
     powerStrike,
+    riskMultiplier,
     powerContraStrike,
     powerAddPower,
     powerCheckActivation,

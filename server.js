@@ -141,6 +141,10 @@ function createGameState(mode) {
     lastUnchainedAt: 0,
     powerContra: false,
     powerContraOwner: null,
+    powerContraPending: null,
+    lastContraAt: 0,
+    powerRiskPending: null,
+    aiPowerRiskPending: null,
   };
 }
 
@@ -254,10 +258,18 @@ function isActionAllowed(state, role, action) {
   const side = roleToSide(role);
   if (state.mode === 'power') {
     if (state.matchOver) return false;
+    if (action.kind === 'powerContraAction') {
+      if (!state.powerContraPending) return false;
+      if (side !== state.powerContraPending.side) return false;
+      return Rules.ZONES.includes(action.zone);
+    }
+    if (state.powerContraPending) return false;
     if (action.kind === 'powerAction') {
       const zone = action.zone;
       const type = action.actionType;
       if (!Rules.ZONES.includes(zone) || !['attack', 'defend'].includes(type)) return false;
+      if (state.powerRiskPending) return side !== state.powerRiskPending.owner && type === 'defend';
+      if (state.aiPowerRiskPending) return side !== state.aiPowerRiskPending.owner && type === 'defend';
       // during unchained for someone, only that side can send unchained attacks
       if (state.powerUnchained && (state.powerHitsLeft || 0) > 0) return side === 'p1';
       if (state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) > 0) return side === 'p2';
@@ -270,10 +282,12 @@ function isActionAllowed(state, role, action) {
       return true;
     }
     if (action.kind === 'powerFinish') {
+      if (state.powerRiskPending || state.aiPowerRiskPending) return false;
       if (side === 'p1') return !!state.powerUnchained && (state.powerHitsLeft || 0) === 0 && !state.powerRisk;
       return !!state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0 && !state.aiPowerRisk;
     }
     if (action.kind === 'powerRisk') {
+      if (state.powerRiskPending || state.aiPowerRiskPending) return false;
       if (side === 'p1') return !!state.powerUnchained && (state.powerHitsLeft || 0) === 0 && !state.powerRisk;
       return !!state.aiPowerUnchained && (state.aiPowerHitsLeft || 0) === 0 && !state.aiPowerRisk;
     }
@@ -336,6 +350,140 @@ function finalizePowerKO(state) {
   };
 }
 
+function resolveRiskDefense(state, owner, attackZone, defZone) {
+  const k = sideToKeys(owner);
+  const blocked = Power.powerCovered(defZone).includes(attackZone);
+  state[k.risk] = false;
+  if (blocked) {
+    state[k.unchained] = false;
+    state[k.hitsLeft] = 0;
+    state[k.comboBase] = 0;
+    state[k.power] = 0;
+    state[k.streak] = Rules.newStreak();
+    state.powerContra = true;
+    state.powerContraOwner = owner === 'p1' ? 'p2' : 'p1';
+    state.powerContraPending = { side: state.powerContraOwner, hitsLeft: 2 };
+    state.lastContraAt = 0;
+    const entry = {
+      slot: state.slot,
+      attacker: owner === 'p1' ? 'player' : 'ai',
+      playerAction: owner === 'p1' ? attackZone : defZone,
+      aiAction: owner === 'p2' ? attackZone : defZone,
+      playerActionType: owner === 'p1' ? 'attack' : 'defend',
+      aiActionType: owner === 'p2' ? 'attack' : 'defend',
+      blocked: true, damage: 0, baseDamage: 0, combo: 'РИСК не удался',
+      aiReasoning: 'Защита отбила риск',
+      aiProbs: null, aiSplit: false,
+      playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+      playerStreakAfter: state.playerStreak.length, aiStreakAfter: state.aiStreak.length,
+      playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
+      playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+      playerDamage: 0, aiDamage: 0, playerBaseDamage: 0, aiBaseDamage: 0,
+      playerCombo: '', aiCombo: '',
+      playerBlocked: owner === 'p1', aiBlocked: owner === 'p2',
+      riskFailed: true, contraPending: true,
+      unchained: false,
+    };
+    state.phaseLog.push(entry);
+    state.slot++;
+    state.powerWaitingSide = state.powerContraOwner;
+    state.powerPending = { p1: null, p2: null };
+    finalizePowerKO(state);
+    return true;
+  }
+  const nextHit = state[k.streak].length + 1;
+  const mult = Power.riskMultiplier(nextHit);
+  const r = Power.powerStrike(state, k.label, attackZone, mult);
+  state[k.comboBase] = (state[k.comboBase] || 0) + r.dmg;
+  const entry = {
+    slot: state.slot,
+    attacker: owner === 'p1' ? 'player' : 'ai',
+    playerAction: owner === 'p1' ? attackZone : defZone,
+    aiAction: owner === 'p2' ? attackZone : defZone,
+    playerActionType: owner === 'p1' ? 'attack' : 'defend',
+    aiActionType: owner === 'p2' ? 'attack' : 'defend',
+    blocked: false, damage: r.dmg, baseDamage: r.base,
+    combo: `${r.comboName ? r.comboName + ' ' : ''}РИСК ×${mult}`,
+    comboMeta: r.comboMeta || null,
+    playerComboMeta: owner === 'p1' ? (r.comboMeta || null) : null,
+    aiComboMeta: owner === 'p2' ? (r.comboMeta || null) : null,
+    aiReasoning: 'Не отбил риск',
+    aiProbs: null, aiSplit: false,
+    playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+    playerStreakAfter: state.playerStreak.length, aiStreakAfter: state.aiStreak.length,
+    playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
+    playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+    playerDamage: owner === 'p1' ? r.dmg : 0, aiDamage: owner === 'p2' ? r.dmg : 0,
+    playerBaseDamage: owner === 'p1' ? r.base : 0, aiBaseDamage: owner === 'p2' ? r.base : 0,
+    playerCombo: owner === 'p1' ? r.comboName : '', aiCombo: owner === 'p2' ? r.comboName : '',
+    playerBlocked: false, aiBlocked: false,
+    powerAIBlocked: false, powerAIDamage: owner === 'p2' ? r.dmg : 0, powerAICombo: owner === 'p2' ? r.comboName : '',
+    unchained: true,
+    unchainedOwner: owner,
+    riskSuccess: true,
+  };
+  state.phaseLog.push(entry);
+  state.slot++;
+  finalizePowerKO(state);
+  state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1';
+  return true;
+}
+
+function applyContraAction(state, side, zone) {
+  const pending = state.powerContraPending;
+  if (!pending || pending.side !== side || !Rules.ZONES.includes(zone)) return false;
+  if (state.lastContraAt && Date.now() - state.lastContraAt < 1000) return false;
+  const k = sideToKeys(side);
+  const r = Power.powerContraStrike(state, k.label, zone);
+  state[k.comboBase] = (state[k.comboBase] || 0) + r.dmg;
+  pending.hitsLeft = Math.max(0, (pending.hitsLeft || 0) - 1);
+  state.lastContraAt = Date.now();
+  const entry = {
+    slot: state.slot,
+    attacker: k.label,
+    playerAction: side === 'p1' ? zone : '—',
+    aiAction: side === 'p2' ? zone : '—',
+    playerActionType: side === 'p1' ? 'attack' : 'defend',
+    aiActionType: side === 'p2' ? 'attack' : 'defend',
+    blocked: false,
+    damage: r.dmg,
+    baseDamage: r.base,
+    combo: `${r.comboName ? r.comboName + ' ' : ''}КОНТРА ×1.0`,
+    comboMeta: r.comboMeta || null,
+    playerComboMeta: side === 'p1' ? (r.comboMeta || null) : null,
+    aiComboMeta: side === 'p2' ? (r.comboMeta || null) : null,
+    aiReasoning: 'Контра: 2 безответных удара после провала Риска',
+    aiProbs: null, aiSplit: false,
+    playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
+    playerStreakAfter: state.playerStreak.length, aiStreakAfter: state.aiStreak.length,
+    playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
+    playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
+    playerDamage: side === 'p1' ? r.dmg : 0, aiDamage: side === 'p2' ? r.dmg : 0,
+    playerBaseDamage: side === 'p1' ? r.base : 0, aiBaseDamage: side === 'p2' ? r.base : 0,
+    playerCombo: side === 'p1' ? r.comboName : '', aiCombo: side === 'p2' ? r.comboName : '',
+    playerBlocked: false, aiBlocked: false,
+    powerAIBlocked: false, powerAIDamage: side === 'p2' ? r.dmg : 0, powerAICombo: side === 'p2' ? r.comboName : '',
+    unchained: true,
+    unchainedOwner: side,
+    contra: true,
+  };
+  state.phaseLog.push(entry);
+  state.slot++;
+  if (pending.hitsLeft <= 0) {
+    state.powerContraPending = null;
+    state.powerContra = false;
+    state.powerContraOwner = null;
+    state.lastContraAt = 0;
+    state.powerPending = { p1: null, p2: null };
+    Power.powerCheckActivation(state);
+    state.powerWaitingSide = null;
+  } else {
+    state.powerWaitingSide = side;
+  }
+  finalizePowerKO(state);
+  return true;
+}
+
 function applyPowerAction(room, role, action) {
   const state = room.gameState;
   const side = roleToSide(role);
@@ -350,10 +498,7 @@ function applyPowerAction(room, role, action) {
     // pause >= 1s between 1st and 2nd unchained strike
     if (state.lastUnchainedAt && Date.now() - state.lastUnchainedAt < 1000) return false;
     const k = sideToKeys(owner);
-    const isContra = !!state.powerContra;
-    const r = isContra
-      ? Power.powerContraStrike(state, k.label, action.zone)
-      : Power.powerStrike(state, k.label, action.zone, 1.5);
+    const r = Power.powerStrike(state, k.label, action.zone, 1.5);
     state[k.comboBase] = (state[k.comboBase] || 0) + r.dmg;
     state[k.hitsLeft] = Math.max(0, (state[k.hitsLeft] || 0) - 1);
     state.lastUnchainedAt = Date.now();
@@ -367,13 +512,11 @@ function applyPowerAction(room, role, action) {
       blocked: false,
       damage: r.dmg,
       baseDamage: r.base,
-      combo: `${r.comboName ? r.comboName + ' ' : ''}${isContra ? 'КОНТРА ×1.0' : 'НЕУДЕРЖИМОСТЬ ×1.5'}`,
+      combo: `${r.comboName ? r.comboName + ' ' : ''}НЕУДЕРЖИМОСТЬ ×1.5`,
       comboMeta: r.comboMeta || null,
       playerComboMeta: owner === 'p1' ? (r.comboMeta || null) : null,
       aiComboMeta: owner === 'p2' ? (r.comboMeta || null) : null,
-      aiReasoning: isContra
-        ? (owner === 'p2' ? 'Контра после провала Риска' : 'Контра: оппонент не может ответить')
-        : (owner === 'p2' ? 'Неудержимость' : 'Неудержимость: оппонент не может ответить'),
+      aiReasoning: owner === 'p2' ? 'Неудержимость' : 'Неудержимость: оппонент не может ответить',
       aiProbs: null,
       aiSplit: false,
       playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
@@ -387,20 +530,12 @@ function applyPowerAction(room, role, action) {
       powerAIBlocked: false, powerAIDamage: owner === 'p2' ? r.dmg : 0, powerAICombo: owner === 'p2' ? r.comboName : '',
       unchained: true,
       unchainedOwner: owner,
-      contra: isContra,
     };
     state.phaseLog.push(logEntry);
     state.slot++;
     if (state[k.hitsLeft] <= 0) {
       state[k.hitsLeft] = 0;
       state.lastUnchainedAt = 0;
-      if (isContra) {
-        state[k.unchained] = false;
-        state.powerContra = false;
-        state.powerContraOwner = null;
-        state.powerPending = { p1: null, p2: null };
-        Power.powerCheckActivation(state);
-      }
     }
     state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1'; // opponent waits while owner acts
     finalizePowerKO(state);
@@ -412,81 +547,20 @@ function applyPowerAction(room, role, action) {
     const owner = state.powerRisk ? 'p1' : 'p2';
     if (side !== owner) return false;
     if (action.actionType !== 'attack' || !Rules.ZONES.includes(action.zone)) return false;
-    const k = sideToKeys(owner);
-    // defender is other side, but no input: server chooses random defense (authoritative)
-    const defZone = Rules.ZONES[Math.floor(Math.random() * 3)];
-    const blocked = Power.powerCovered(defZone).includes(action.zone);
-    state[k.risk] = false;
-    if (blocked) {
-      state[k.unchained] = false;
-      state[k.hitsLeft] = 0;
-      state[k.comboBase] = 0;
-      state[k.power] = 0;
-      state[k.streak] = Rules.newStreak();
-      const ok = sideToKeys(owner === 'p1' ? 'p2' : 'p1');
-      state[ok.unchained] = true;
-      state[ok.hitsLeft] = 2;
-      state.powerContra = true;
-      state.powerContraOwner = owner === 'p1' ? 'p2' : 'p1';
-      state.lastUnchainedAt = 0;
-      const entry = {
-        slot: state.slot,
-        attacker: owner === 'p1' ? 'player' : 'ai',
-        playerAction: owner === 'p1' ? action.zone : defZone,
-        aiAction: owner === 'p2' ? action.zone : defZone,
-        playerActionType: owner === 'p1' ? 'attack' : 'defend',
-        aiActionType: owner === 'p2' ? 'attack' : 'defend',
-        blocked: true, damage: 0, baseDamage: 0, combo: 'РИСК не удался',
-        aiReasoning: 'Угадал зону при риске',
-        aiProbs: null, aiSplit: false,
-        playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
-        playerStreakAfter: state.playerStreak.length, aiStreakAfter: state.aiStreak.length,
-        playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
-        playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
-        playerDamage: 0, aiDamage: 0, playerBaseDamage: 0, aiBaseDamage: 0,
-        playerCombo: '', aiCombo: '',
-        playerBlocked: owner === 'p1', aiBlocked: owner === 'p2',
-        riskFailed: true, contraPending: true,
-        unchained: false,
-      };
-      state.phaseLog.push(entry);
-      state.slot++;
-      state.powerWaitingSide = state.powerContraOwner === 'p1' ? 'p2' : 'p1';
-      state.powerPending = { p1: null, p2: null };
-      finalizePowerKO(state);
-      return true;
-    }
-    const nextHit = state[k.streak].length + 1;
-    const mult = nextHit >= 5 ? 3 : 2;
-    const r = Power.powerStrike(state, k.label, action.zone, mult);
-    state[k.comboBase] = (state[k.comboBase] || 0) + r.dmg;
-    const entry = {
-      slot: state.slot,
-      attacker: owner === 'p1' ? 'player' : 'ai',
-      playerAction: owner === 'p1' ? action.zone : defZone,
-      aiAction: owner === 'p2' ? action.zone : defZone,
-      playerActionType: owner === 'p1' ? 'attack' : 'defend',
-      aiActionType: owner === 'p2' ? 'attack' : 'defend',
-      blocked: false, damage: r.dmg, baseDamage: r.base,
-      combo: `${r.comboName ? r.comboName + ' ' : ''}РИСК ×${mult}`,
-      comboMeta: r.comboMeta || null,
-      playerComboMeta: owner === 'p1' ? (r.comboMeta || null) : null,
-      aiComboMeta: owner === 'p2' ? (r.comboMeta || null) : null,
-      aiReasoning: 'Не угадал зону при риске',
-      aiProbs: null, aiSplit: false,
-      playerHPAfter: state.playerHP, aiHPAfter: state.aiHP,
-      playerStreakTotalDamage: state.playerStreak.totalDamage, aiStreakTotalDamage: state.aiStreak.totalDamage,
-      playerPowerAfter: state.playerPower, aiPowerAfter: state.aiPower,
-      powerAIBlocked: false, powerAIDamage: owner === 'p2' ? r.dmg : 0, powerAICombo: owner === 'p2' ? r.comboName : '',
-      unchained: true,
-      unchainedOwner: owner,
-    };
-    state.phaseLog.push(entry);
-    state.slot++;
-    finalizePowerKO(state);
-    // after successful risk, owner keeps unchained state (can finish/risk again? original local flow kept unchained true)
-    state.powerWaitingSide = owner === 'p1' ? 'p2' : 'p1';
+    const pending = { owner, zone: action.zone };
+    if (owner === 'p1') { state.powerRisk = false; state.powerRiskPending = pending; }
+    else { state.aiPowerRisk = false; state.aiPowerRiskPending = pending; }
+    state.powerWaitingSide = owner;
     return true;
+  }
+
+  if (state.powerRiskPending || state.aiPowerRiskPending) {
+    const pending = state.powerRiskPending || state.aiPowerRiskPending;
+    if (side === pending.owner) return false;
+    if (action.actionType !== 'defend' || !Rules.ZONES.includes(action.zone)) return false;
+    if (state.powerRiskPending) state.powerRiskPending = null;
+    else state.aiPowerRiskPending = null;
+    return resolveRiskDefense(state, pending.owner, pending.zone, action.zone);
   }
 
   // Normal simultaneous action
@@ -543,6 +617,7 @@ function applyAction(room, role, action) {
   if (!isActionAllowed(state, role, action)) return false;
 
   if (state.mode === 'power') {
+    if (action.kind === 'powerContraAction') return applyContraAction(state, roleToSide(role), action.zone);
     if (action.kind === 'powerAction') return applyPowerAction(room, role, action);
     if (action.kind === 'powerFinish') {
       const side = roleToSide(role);
@@ -798,4 +873,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createGameState, finalizePowerKO, applyPowerAction, stateForClient };
+module.exports = { createGameState, finalizePowerKO, applyPowerAction, applyContraAction, isActionAllowed, stateForClient };
